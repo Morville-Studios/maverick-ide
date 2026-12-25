@@ -1,0 +1,35 @@
+# Maverick IDE
+
+Use the Studios to inspect, edit, play, debug and export trusted Maverick games. This private application depends on the [Maverick engine](https://github.com/Morville-Studios/maverick). The engine and your games can build without this checkout.
+
+## Open an existing game
+
+Use Node 22.12 or later. In the game directory install its dependencies and run `npm run check:project`. Select a managed project with a supported maverick.project.json and the project’s own tools/project.cjs. Back up existing work and use trusted local projects only. Project checks and builds execute project code.
+
+The IDE pins the published Maverick 1.0.0 package. In the IDE directory run
+
+```sh
+npm install
+npm start -- "D:/games/my-game"
+```
+
+See [Maverick 1.0 migration and feature coverage](docs/MAVERICK-1.md) before upgrading a game. Opening a project never upgrades it.
+
+The IDE binds to loopback and opens the scene editor. Use the same game folder in Open Project. Pass `--no-open` after the folder to print the local URL instead. The Studios keep their /tools/editor/ URLs on the IDE server. The game’s own dev server no longer hosts them. Run `npm start` without a folder to open the New Project page to create a game in an empty folder. Install its dependencies before opening it. For the same wizard in a terminal run `npm run create-maverick -- ../my-game --template platformer --profile balanced --input-preset all` in the IDE folder. Use `npm.cmd` in PowerShell to pass options through unchanged.
+
+Code Studio can save checked changes and set breakpoints. Play, pause, step, inspect and resume in the scene editor. Export a web ZIP and serve the generated game separately. Room Studio requires a Room-capable project. Keep legacy project files until you have verified the game and its export. Unsupported schemas are rejected before editing. Restore a project backup and its matching lockfile together to roll back.
+
+[Managed Studios](docs/MANAGED-STUDIOS.md) · [Room Studio](docs/ROOM-STUDIO.md) · [Original source history](docs/source-map.json)
+
+## Verify
+
+Run `npm test` and `npm run test:pilots`. The browser checks use Edge on Windows or CHROME_BIN. Run the five verify:ide-* scripts listed in package.json for starter, wizard, animation, map and menu authoring. Run `npm run verify:room` for Room Studio. Run `npm run test:studios` for all ten [Studio checks](docs/engineering/STUDIO-CHECKS.md). The pilots work in disposable folders under .artifacts. Their copies of Management, Circus and Kung Fu contain game data and authored source. They install the package separately and use no embedded editor.
+
+The UI and project service live in tools/editor to preserve relative imports. server.mjs serves them over the game workspace without writing them into it. The wizard consumes generated starter data. Refresh it only from an approved unpacked headless CLI artifact with `node tools/qa/sync-project-wizard-template.mjs <path-to-create-maverick.js>`. Review the generated fixtures against the matching CLI revision. The service calls the game's own project tools. The IDE does not maintain a second runtime or project validator.
+
+The [source map](docs/source-map.json) identifies original paths, checksums and relevant source commits. Look up an original under the source repository at the recorded revision. Shared editor copies converge on one module set. Management and new games use the same Play module. The old project-local Vite configuration is replaced by the launcher. Keep the original MIT notice. Older QA scripts and tutorial captures document their original environment. Use the commands above for current verification.
+
+
+## Active next-release plan
+
+See [Maverick IDE roadmap](docs/ROADMAP.md), [AI game workflow competitor review](docs/AI-GAME-WORKFLOW-COMPETITORS.md), and [MCP/skills lifecycle](docs/AI-MCP-SKILLS.md). These are planned/acceptance requirements, not claims that every capability is currently shipped. Games remain independent of the IDE.

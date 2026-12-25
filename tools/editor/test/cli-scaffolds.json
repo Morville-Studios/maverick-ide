@@ -1,0 +1,16 @@
+{
+  "wizard-parity": "d4dbdb1c04daf0c9dd858de174660c27217fd4d1c5aa5097ab8271353b880649",
+  "native-game": "b30f443211a9ebf2ddf2ed96632dacb4368c498b8d240449ad2afc27a40967f7",
+  "preset-starter-starter": "ee528b73f388fb2eb1f41abc3679c715437bf061484f3669c7cd68d744ec8477",
+  "preset-starter-title": "182ef6d9771d0e938b9fa925ef930ba2c92e46c805a1df5ee13a669407544e47",
+  "preset-blank-starter": "139494af05850ece10a8919ff05469daf5e73a70e1f38ba2b1c1f265100ebb68",
+  "preset-blank-title": "875c5d534f9275fc480fea592f98405d7ed33b970899fa025f43de922707012c",
+  "preset-platformer-starter": "32e842bda6516fb150c6a17da34bfc3f768f2a9ecf7fe012def1ca157aad687e",
+  "preset-platformer-title": "7e232dbb1edd18f281c91482dbfa95f9ee76ab6e69c50c1206e482da9638c909",
+  "preset-top-down-starter": "3825f12050c1833875fad046be6a726e2a5c6284bd02d13ac2ae714a7451a49a",
+  "preset-top-down-title": "3910f744f2ec83e103318719000bf67ea5c523855d4804654118b89430d2d083",
+  "preset-isometric-starter": "cadf9b18cce3f83c7c98b65d81cd3b1bd686ba5d9c3f8d3532a5f9f584e4eed7",
+  "preset-isometric-title": "c3df6fb1bdf545ba5c8ad1c9d006c2e3fcf88967c2613dbbe75457cae1afbe37",
+  "preset-visual-game-starter": "deb8f9ef170f6b0c6795c06b0b427d9715df686dde40852a74cef7e025b11559",
+  "preset-visual-game-title": "d0ce1e709a488ad5c3aaedd1b1408717ca96a6dcb3943faea4d3c863691ea249"
+}

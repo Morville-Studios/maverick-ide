@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maverick · Engine guide</title>
+<style>
+body{background:#0b111b;color:#e3ecfa;font:16px/1.55 system-ui;margin:2rem auto;padding:0 5%;max-width:1050px}
+a,summary{color:#78e5d1}small{color:#a1b8d6}input,article,details{border:1px solid #34445d;border-radius:8px;padding:1rem;background:#131f31}
+input{color:inherit;width:100%;box-sizing:border-box;font:inherit}summary{cursor:pointer}details{margin:1rem 0;overflow-wrap:anywhere}
+article p{margin:.5rem 0}article h2{font-size:1rem;margin:0}#topics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:1rem}
+code{color:#a9caff}#results p{border-top:1px solid #34445d;padding-top:1rem}
+</style>
+<nav><a href="./index.html">Scene Editor</a> · <a href="./code-studio.html">Code Studio</a> · <a href="https://maverick.morvillestudios.com/examples.html">Playable showcase</a> · <a href="https://github.com/Morville-Studios/maverick/blob/master/docs/TRAINING.md">Lessons and demo walkthroughs</a></nav>
+<h1>Build with Maverick</h1>
+<p id="version">Reading the game's installed types…</p>
+<p>Choose a task for suggested APIs or search every public module. Use imports in authored TypeScript. For JavaScript, omit type imports. Verify changes with <code>npm run check:project</code> and <code>npm run build</code>.</p>
+<section id="topics"></section>
+<details><summary>Inspect replay or shader data</summary>
+<p>Choose a local JSON snapshot from FixedReplay.snapshot() or a shader graph. Files stay in this browser. Replay inspection shows inputs and checkpoints without running game code.</p>
+<select id="kind" aria-label="Data type"><option value="replay">Fixed replay</option><option value="material">Material graph</option><option value="post">Post-processing graph</option></select>
+<input type="file" id="source" accept=".json" aria-label="Diagnostic JSON"><input type="range" hidden id="tick" aria-label="Recorded tick">
+<pre id="details" style="white-space:pre-wrap"></pre></details>
+<h2 id="api">Project API</h2>
+<input id="search" type="search" aria-label="Search project API" placeholder="Search names, modules or descriptions">
+<div id="results"></div>
+<script type="module" src="./engine-guide.js"></script></html>
