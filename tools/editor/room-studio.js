@@ -1,3 +1,4 @@
+import {inspectRoute,navigationAvailable} from './room-navigation.mjs'
 import * as engine from '@morvillestudios/maverick/production'
 import {mountViewport} from '@morvillestudios/maverick/render3d'
 import {roomDisplay,mountParticleEditor3D,duplicateRoomObject,assetHash,castEntry,createRoomSimulation,starterRoom,validateRoom} from '@morvillestudios/maverick/production'
@@ -133,13 +134,69 @@ async function action(fn){
   busy=true;lock()
   try{await fn()}catch(e){status(e.message,true)}finally{busy=false;lock()}
 }
+const portraitPreview = new Map()
+const validateLook = Reflect.get(engine,'validatePortrait3D')
+const devicePack = Reflect.get(engine,'deviceCharacter3D')
+const chooseTier = Reflect.get(engine,'chooseCharacter3D')
+if(devicePack && chooseTier) {
+  $('tier').add(new Option('Device budget','device'))
+  $('device-import').hidden=false
+}
+function modelEntries(build,files) {
+  if($('tier').value!=='device') return build
+    ? build.entries.filter(e=>e.lod===$('tier').value).map(e=>castEntry(build,e.id,e.lod))
+    : files.filter(f=>/\.glb$/i.test(f.name)).map(f=>({file:f.name,id:f.name.slice(0,-4)}))
+  if(!build)throw Error('Select manifest.json and the exported GLBs together.')
+  const pack=devicePack(build,$('pack-project').value,$('pack-revision').value,$('pack-member').value)
+  const choice=chooseTier(pack,{preference:'auto',device:$('pack-device').value.trim()||undefined,
+    visible:$('pack-count').valueAsNumber,triangles:$('pack-triangles').valueAsNumber,
+    transferBytes:$('pack-transfer').valueAsNumber*1048576,residentBytes:$('pack-memory').valueAsNumber*1048576})
+  $('pack-result').textContent=[choice.entry?.lod,choice.reason].filter(Boolean).join(' · ')
+  if(!choice.entry)throw Error(choice.reason)
+  return [choice.entry]
+}
+function portraitFrame() {
+  const frame=simulation.frame()
+  for(const actor of frame.actors||[]) {
+    const look=portraitPreview.get(actor.id)
+    if(look?.asset===actor.asset) actor.portrait=look.portrait
+  }
+  return frame
+}
+function showPortraits() {
+  $('portrait-json').value=JSON.stringify(Object.fromEntries([...portraitPreview].map(([id,x])=>[id,x.portrait])),null,2)
+  draw()
+}
+$('portrait-reset').onclick=()=>{portraitPreview.clear();$('portrait-note').textContent='';showPortraits()}
+$('portrait-preview').onclick=()=>{
+  const actor=room.actors.find(a=>a.id===selected)
+  if(!actor)return
+  const name=$('portrait-material').value,role=$('portrait-role').value
+  const value=$('portrait-weight').valueAsNumber
+  const layer={color:parseInt($('portrait-tint').value.slice(1),16),strength:$('portrait-strength').valueAsNumber}
+  const surface={role,layers:[layer],[role==='eye'?'irisDepth':'moisture']:value}
+  const previous=portraitPreview.get(selected)
+  const portrait={version:1,materials:{...previous?.portrait.materials,[name]:surface}}
+  try {
+    const warnings=validateLook(portrait,loaded.get(actor.asset).materials)
+    $('portrait-note').textContent=warnings.join(' · ') || 'WebGL2 preview only'
+    portraitPreview.set(selected,{asset:actor.asset,portrait})
+    showPortraits()
+  }catch(error){
+    if(previous)portraitPreview.set(selected,previous)
+    else portraitPreview.delete(selected)
+    $('portrait-note').textContent=error.message
+    showPortraits()
+  }
+}
 function draw(){
   if(!simulation)return
-  const render=()=>display.draw(simulation.frame(),room.shading,room.particles,simulation.tick/60)
+  const render=()=>display.draw(portraitFrame(),room.shading,room.particles,simulation.tick/60)
   const start=performance.now()
   const stats=profiler?profiler.measure(simulation.tick,render):render()
+  const drawMs=profiler?.latest()?.submitMs??performance.now()-start
   if(start-lastReport>350||!running){report();lastReport=start}
-  $('metrics').textContent='Tick '+simulation.tick+' · '+stats.draws+' draws · '+stats.triangles+' triangles · '+(performance.now()-start).toFixed(2)+' ms draw call · '+room.actors.length+' actors'
+  $('metrics').textContent='Tick '+simulation.tick+' · '+stats.draws+' draws · '+stats.triangles+' triangles · '+drawMs.toFixed(2)+' ms draw call · '+room.actors.length+' actors'
 }
 function reset(){
   running=false;elapsed=0;last=undefined;keys.clear()
@@ -205,7 +262,26 @@ $('brush').onchange=()=>{
     landscape()
   }
 }
+let endpoints=[],route
+$('routes').hidden=!navigationAvailable
+function previewRoute(){
+  route=undefined
+  $('route-source').value=''
+  const result=$('route-result')
+  result.textContent=endpoints.length?'Choose a goal.':'Choose a start.'
+  if(endpoints.length!==2)return
+  try{
+    const {path,source}=inspectRoute(room,endpoints,$('link-kind').value,$('link-busy').checked)
+    route=new Set(path.map(step=>step.tile.id))
+    result.textContent=path.length?(path.length-1)+' steps · cost '+path.at(-1).cost+(path.some(s=>s.link)?' · uses link':' · walking'):'No available route'
+    $('route-source').value=source
+  }catch(error){result.textContent=error.message}
+}
+$('routes').ontoggle=()=>{endpoints=[];landscape()}
+$('link-kind').onchange=$('link-busy').onchange=()=>landscape()
 function landscape(){
+  if(!room)return
+  previewRoute()
   const grid=$('terrain'),[a,b,c,d]=room.bounds
   grid.replaceChildren()
   $('help').textContent=room.landscape?.length?'WASD grid travel · Shift run':'WASD move · Shift run · Space jump'
@@ -234,6 +310,17 @@ function landscape(){
         riseX:brush==='Ramp east' ? .4 : brush==='Ramp west' ? -.4 : 0,
         riseZ:brush==='Ramp south' ? .4 : brush==='Ramp north' ? -.4 : 0})
     }))
+    if($('routes').open){
+      const key=deck*width*(Math.floor(d-.5)-top+1)+(z-top)*width+x-left
+      if(route?.has(key))cell.style.outline='2px solid #73e0c0'
+      const index=endpoints.findIndex(p=>p.x===x&&p.z===z&&p.deck===deck)
+      if(index>=0)cell.textContent=index?'B':'A'
+      cell.onclick=()=>{
+        if(endpoints.length===2)endpoints=[]
+        endpoints.push({x,z,deck})
+        landscape()
+      }
+    }
     cell.title='X '+x+', Z '+z+' · Editing deck '+deck+
       column.map(t=>' · Deck '+deckOf(t)+' at '+t.y+' m').join('')
     cell.setAttribute('aria-label',cell.title)
@@ -261,10 +348,14 @@ $('crossing').onclick=()=>edit(r=>{
 })
 $('clear-land').onclick=()=>edit(r=>delete r.landscape)
 function inspect(){
+  endpoints=[]
   if(room)landscape()
   const tree=$('tree'),panel=$('fields')
   tree.replaceChildren();panel.replaceChildren()
   const node=room.nodes.find(n=>n.id===selected),actor=room.actors.find(a=>a.id===selected)
+  const materials=actor && loaded.get(actor.asset)?.materials
+  $('portrait-panel').hidden=!(validateLook && materials?.length)
+  $('portrait-material').replaceChildren(...(materials||[]).map(name=>new Option(name,name)))
   if(!node&&!actor)selected=''
   const choose=(id,name)=>button(tree,name,()=>{selected=id;inspect()}).setAttribute('aria-current',String(id===selected))
   choose('','Camera & light')
@@ -358,22 +449,26 @@ async function open(){
   if(dirty&&!confirm('Discard unsaved room changes?'))return
   const data=await post({kind:'open'})
   validateRoom(data.room)
-  const incoming=new Map(),staged=[]
-  try{
-    for(const a of data.room.assets){
-      if(a.id!=='glb-'+a.sha256)throw Error('Invalid model identity')
-      if(!loaded.has(a.id)){
-        const bytes=await (await fetch('/models/'+a.sha256+'.glb')).arrayBuffer()
-        if(bytes.byteLength!==a.bytes||await assetHash(bytes)!==a.sha256)throw Error('Changed model '+a.id)
-        loaded.set(a.id,await view.loadGLB(a.id,bytes));staged.push(a.id)
-      }
-      incoming.set(a.id,loaded.get(a.id))
-    }
-    for(const a of data.room.actors)for(const clip of [a.idle,a.walk,a.run,a.jump])
-      if(clip&&!incoming.get(a.asset).clips.some(c=>c.name===clip))throw Error('Missing clip '+a.id+'/'+clip)
-    createRoomSimulation(data.room)
-  }catch(error){for(const id of staged){view.unloadGLB(id);loaded.delete(id)}throw error}
-  for(const id of loaded.keys())if(!incoming.has(id)){view.unloadGLB(id);loaded.delete(id)}
+  for(const asset of data.room.assets){
+    if(asset.id!=='glb-'+asset.sha256)throw Error('Invalid model identity')
+  }
+  createRoomSimulation(data.room)
+  // Reuse current assets while prepareRoom validates incoming hashes and clips.
+  // Rollback must only unload models acquired during this attempt.
+  const staging={
+    get status(){return view.status},
+    loadGLB:(id,bytes,signal)=>loaded.get(id)??view.loadGLB(id,bytes,signal),
+    unloadGLB(id){if(!loaded.has(id))view.unloadGLB(id)}
+  }
+  const {loaded:incoming}=await engine.prepareRoom(staging,data.room,async hash=>{
+    const response=await fetch('/models/'+hash+'.glb')
+    if(!response.ok)throw Error('Missing model '+hash)
+    return response.arrayBuffer()
+  })
+  for(const id of loaded.keys())if(!incoming.has(id))view.unloadGLB(id)
+  portraitPreview.clear();$('portrait-json').value=''
+  loaded.clear()
+  for(const [id,info] of incoming)loaded.set(id,info)
   room=data.room;revision=data.revision;dirty=false;history.length=future.length=0
   reset();inspect();status(revision?'Room reopened':'Starter room · save to launch this room at startup')
 }
@@ -384,8 +479,7 @@ async function save(){
 async function importModels(files){
   const json=files.find(f=>f.name==='manifest.json')
   const build=json&&JSON.parse(await json.text())
-  const entries=build?build.entries.filter(e=>e.lod===$('tier').value).map(e=>castEntry(build,e.id,e.lod)):
-    files.filter(f=>/\.glb$/i.test(f.name)).map(f=>({file:f.name,id:f.name.slice(0,-4)}))
+  const entries=modelEntries(build,files)
   if(!entries.length)throw Error('No models at the selected detail tier')
   const next=structuredClone(room),added=[]
   try{

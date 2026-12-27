@@ -1,4 +1,6 @@
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
+import { gameBuildConfig } from '../game-build-template.mjs';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,6 +15,48 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const require = createRequire(import.meta.url);
 const { validate } = require('../../qa/project.cjs');
 const manifest = JSON.parse(fs.readFileSync(path.join(repo, 'tools/editor/new-project-template.json'), 'utf8'));
+
+test('production shader compaction preserves directives and skips game and dynamic shaders', () => {
+  const [plugin] = runInNewContext(gameBuildConfig(), { module: {}, require }).plugins;
+  assert.equal(plugin.apply, 'build');
+  const id = '/node_modules/three/src/renderers/shaders/ShaderChunk/sample.glsl.js';
+  const source = 'export default /* glsl */`\n  #ifdef USE_MAP\n  float/**/x, y; // note\n\n  #endif\n`;';
+  assert.equal(plugin.transform(source, '/src/sample.glsl.js'), undefined);
+  const compact = plugin.transform(source, id).code;
+  assert.ok(compact.includes('`\n#ifdef USE_MAP\nfloat x,y;\n#endif\n`'));
+  const dynamic = 'export default /* glsl */`\n  ${shader}\n`;';
+  assert.equal(plugin.transform(dynamic, id).code, dynamic);
+});
+
+test('production shaders retain Maverick material and animation replacement text', () => {
+  const [plugin] = runInNewContext(gameBuildConfig(), { module: {}, require }).plugins;
+  const engine = createRequire(require.resolve('@morvillestudios/maverick'));
+  for (const [chunk, hook] of [
+    ['ShaderLib/meshphysical', 'vec4 diffuseColor = vec4( diffuse, opacity );'],
+    ['ShaderChunk/skinbase_vertex', 'getBoneMatrix( skinIndex.x )'],
+    ['ShaderChunk/skinning_vertex', '( bindMatrixInverse * skinned ).xyz'],
+    ['ShaderChunk/morphtarget_pars_vertex', 'uniform float morphTargetInfluences[ MORPHTARGETS_COUNT ];'],
+    ['ShaderChunk/lights_physical_pars_fragment', 'BRDF_Lambert( material.diffuseColor )']
+  ]) {
+    const file = engine.resolve('three/src/renderers/shaders/' + chunk + '.glsl.js');
+    const { code } = plugin.transform(fs.readFileSync(file, 'utf8'), file.replaceAll('\\', '/'));
+    assert.ok(code.includes(hook), chunk + ' lost ' + hook);
+  }
+});
+
+test('production chunk layout follows Room changes after project creation', t => {
+  const root = temp(t);
+  const [plugin] = runInNewContext(gameBuildConfig(), { module: {}, require }).plugins;
+  const groups = () => plugin.config({ root }).build.rolldownOptions.output.codeSplitting.groups;
+  const has = name => groups().some(group => group.name === name);
+  assert.ok(has('three-shaders') && !has('three-webgl'));
+  fs.mkdirSync(path.join(root, 'public'));
+  const room = path.join(root, 'public', 'room.json');
+  fs.writeFileSync(room, '{}');
+  assert.ok(has('three-gpu') && has('gpu-backend') && has('three-webgl') && has('three-shaders'));
+  fs.unlinkSync(room);
+  assert.ok(has('three-shaders') && !has('three-webgl'));
+});
 
 function temp(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'maverick-wizard-'));
@@ -70,6 +114,14 @@ function assertCliParity(rendered) {
       const split = content.lastIndexOf('\n## ' + heading + '\n');
       assert.ok(split > 0 && content.slice(split).includes('src/game/InputPreset.ts'));
       content = content.slice(0,split);
+    } else if (file.path === 'vite.config.cjs') {
+      assert.match(content,/codeSplitting/);
+      assert.doesNotMatch(content,/chunkSizeWarningLimit|onwarn|logLevel/);
+      content = content.slice(content.indexOf('const { roomEntry }')).replace('[gameChunks, roomEntry()]','[roomEntry()]');
+    } else if (file.path === 'tools/room-entry.js') {
+      assert.match(content,/createGraphicsSession3D/);
+      assert.match(content,/independentResolution: true/);
+      content = manifest.files.find(entry=>entry.path===file.path).text;
     } else if (file.path === 'src/main.ts') {
       const settings = ", profile: 'balanced', independentResolution: true, accessibility: {}, storageKey: '" + rendered.projectId + "'";
       assert.ok(content.includes(settings));
@@ -194,7 +246,7 @@ test('Three.js wizard and CLI projects share the same entry and registry pins', 
   assert.equal(config.devDependencies['@morvillestudios/maverick'], require('../../../node_modules/@morvillestudios/maverick/package.json').version);
   assert.deepEqual(Object.keys(config.devDependencies).filter(k=>k.startsWith('@morvillestudios/')), ['@morvillestudios/maverick']);
   assert.equal(fs.existsSync(path.join(root,'tools/editor')), false);
-  assert.match(fs.readFileSync(path.join(root,'tools/room-entry.js'),'utf8'),/@morvillestudios\/maverick\/render3d/);
+  assert.match(fs.readFileSync(path.join(root,'tools/room-entry.js'),'utf8'),/CharacterPreparation3D.*@morvillestudios\/maverick\/production/);
   assert.doesNotMatch(fs.readFileSync(path.join(root,'src/game/MyGame.ts'),'utf8'),/renderer:|native2D:/);
   for (const renderer of [undefined, 'canvas2d', 'webgl2']) {
     const project = renderWizardProject(manifest, {projectName:name, projectId:name, renderer, width:640, height:360, template:'isometric'});

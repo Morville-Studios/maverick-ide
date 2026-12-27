@@ -6,16 +6,18 @@ Use the Studios to inspect, edit, play, debug and export trusted Maverick games.
 
 Use Node 22.12 or later. In the game directory install its dependencies and run `npm run check:project`. Select a managed project with a supported maverick.project.json and the project’s own tools/project.cjs. Back up existing work and use trusted local projects only. Project checks and builds execute project code.
 
-The IDE pins the published Maverick 1.0.0 package. In the IDE directory run
+The IDE pins the published Maverick 1.1.0 package. In the IDE directory run
 
 ```sh
 npm install
 npm start -- "D:/games/my-game"
 ```
 
-See [Maverick 1.0 migration and feature coverage](docs/MAVERICK-1.md) before upgrading a game. Opening a project never upgrades it.
+See [Maverick 1.1 migration and player services](docs/MAVERICK-1.1.md) before upgrading a game. Opening a project never upgrades it.
 
 The IDE binds to loopback and opens the scene editor. Use the same game folder in Open Project. Pass `--no-open` after the folder to print the local URL instead. The Studios keep their /tools/editor/ URLs on the IDE server. The game’s own dev server no longer hosts them. Run `npm start` without a folder to open the New Project page to create a game in an empty folder. Install its dependencies before opening it. For the same wizard in a terminal run `npm run create-maverick -- ../my-game --template platformer --profile balanced --input-preset all` in the IDE folder. Use `npm.cmd` in PowerShell to pass options through unchanged.
+
+Choose **3D Room** to start with a lit scene and a spinning beacon. Open Room Studio to inspect the camera, paint decks, test a traversal link and add actors. In the standalone game, use Graphics to choose a backend and press R to recover the view. For a terminal starter run `npm run create-maverick -- ../my-room --template room --backend auto`.
 
 Code Studio can save checked changes and set breakpoints. Play, pause, step, inspect and resume in the scene editor. Export a web ZIP and serve the generated game separately. Room Studio requires a Room-capable project. Keep legacy project files until you have verified the game and its export. Unsupported schemas are rejected before editing. Restore a project backup and its matching lockfile together to roll back.
 
@@ -23,7 +25,7 @@ Code Studio can save checked changes and set breakpoints. Play, pause, step, ins
 
 ## Verify
 
-Run `npm test` and `npm run test:pilots`. The browser checks use Edge on Windows or CHROME_BIN. Run the five verify:ide-* scripts listed in package.json for starter, wizard, animation, map and menu authoring. Run `npm run verify:room` for Room Studio. Run `npm run test:studios` for all ten [Studio checks](docs/engineering/STUDIO-CHECKS.md). The pilots work in disposable folders under .artifacts. Their copies of Management, Circus and Kung Fu contain game data and authored source. They install the package separately and use no embedded editor.
+Run `npm test` and `npm run test:pilots`. Run `npm run verify:starters` for independent installs, builds, [bundle size checks](docs/MAVERICK-1.md#production-bundle-sizes) and browser playback of every template and startup choice. The browser checks use Edge on Windows or CHROME_BIN. Run the five verify:ide-* scripts listed in package.json for starter, wizard, animation, map and menu authoring. Run `npm run verify:room` for Room Studio and `npm run verify:room-starter` for the independent 3D build, TypeScript examples and browser graphics checks. Run `npm run test:studios` for all ten [Studio checks](docs/engineering/STUDIO-CHECKS.md). The pilots work in disposable folders under .artifacts. Their copies of Management, Circus and Kung Fu contain game data and authored source. They install the package separately and use no embedded editor.
 
 The UI and project service live in tools/editor to preserve relative imports. server.mjs serves them over the game workspace without writing them into it. The wizard consumes generated starter data. Refresh it only from an approved unpacked headless CLI artifact with `node tools/qa/sync-project-wizard-template.mjs <path-to-create-maverick.js>`. Review the generated fixtures against the matching CLI revision. The service calls the game's own project tools. The IDE does not maintain a second runtime or project validator.
 

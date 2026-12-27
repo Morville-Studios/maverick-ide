@@ -14,12 +14,17 @@ const version=require('../../../package.json').dependencies[engine]
 test('all project pins match the installed public module inventory',async()=>{
   const installed=projectEngine(fileURLToPath(new URL('../../../',import.meta.url)))
   const result=await inventory(installed)
-  assert.equal(version,'1.0.0')
+  assert.equal(version,'1.1.0')
   assert.equal(result.version,version)
   assert.equal(result.modules.length,Object.keys(installed.manifest.exports).length)
   assert.ok(result.modules.every(m=>m.members.length))
   const production=result.modules.find(m=>m.specifier===engine+'/production')
   assert.equal(production.members.find(m=>m.name==='createGraphicsSession3D').typeOnly,false)
+  for(const name of ['CharacterQuality3D','CharacterPreparation3D','deviceCharacter3D','chooseCharacter3D','StaticDetailCache3D','testDevice3D','batchScenery3D','validatePortrait3D','sweepAnimatedContact3D']) {
+    assert.ok(production.members.some(m=>m.name===name&&!m.typeOnly),name)
+  }
+  const root=result.modules.find(m=>m.specifier===engine)
+  for(const name of ['SaveManager','createSaveMenu','GameAssetDelivery']) assert.ok(root.members.some(m=>m.name===name&&!m.typeOnly),name)
   for(const name of ['management','circus','kungfu']){
     const pkg=require('../../../fixtures/'+name+'/package.json')
     assert.equal(pkg.devDependencies?.[engine]??pkg.dependencies?.[engine],version)
@@ -54,4 +59,80 @@ for(const orientation of ['hexagonal','staggered'])test(orientation+' editing pr
   undo()
   assert.deepEqual(source,input)
   assert.throws(()=>paint(layers[0],0,0,99),/Choose/)
+})
+
+import {inspectRoute} from '../room-navigation.mjs'
+import {starterRoom,validateRoom} from '@morvillestudios/maverick/production'
+import {RuntimeDiagnostics} from '@morvillestudios/maverick'
+import {attachDiagnostics} from '../play-inspector.mjs'
+
+test('Room starter produces a checked game-owned scene and scoped graphics choices',()=>{
+  const options={template:'room',projectName:'room-test',projectId:'demo',width:800,height:450,profile:'performance',backend:'webgl2'}
+  const result=renderWizardProject(manifest,options)
+  const read=path=>Buffer.from(result.files.find(f=>f.path===path).bytes).toString()
+  validateRoom(JSON.parse(read('public/room.json')))
+  assert.match(read('tools/room-entry.js'),/demo-room.*webgl2.*performance/)
+  assert.throws(()=>renderWizardProject(manifest,{...options,backend:'bad'}),/backend/)
+  assert.throws(()=>renderWizardProject(manifest,{...options,startupScene:'title'}),/directly/)
+})
+
+test('link inspection follows the engine reservation and does not mutate a room',()=>{
+  const room=starterRoom()
+  room.landscape=[{x:4,z:3,deck:1,y:3}]
+  const original=structuredClone(room)
+  const points=[{x:4,z:3,deck:0},{x:4,z:3,deck:1}]
+  assert.deepEqual(inspectRoute(room,points).path,[])
+  assert.equal(inspectRoute(room,points,'ladder').path.at(-1).link,'crossing')
+  assert.deepEqual(inspectRoute(room,points,'ladder',true).path,[])
+  assert.deepEqual(room,original)
+})
+
+test('Play connects built-in element timing and preserves game-owned diagnostics',()=>{
+  const game={Elements:{}},scene={Elements:{diagnostics:new RuntimeDiagnostics()}}
+  const meters=attachDiagnostics(game,[scene])
+  game.Elements.diagnostics.time('draw','hero',()=>{})
+  scene.Elements.diagnostics.time('script','npc',()=>{})
+  assert.deepEqual(meters.snapshots().flatMap(m=>m.costs.map(c=>c.name)),['hero','npc'])
+  meters.reset()
+  assert.equal(scene.Elements.diagnostics.snapshot().costs[0].name,'npc')
+  meters.dispose()
+  assert.equal(game.Elements.diagnostics,undefined)
+  assert.ok(scene.Elements.diagnostics)
+})
+
+test('1.1 services are optional, validate requirements and stay scoped to the game',()=>{
+  const opts={projectName:'service-test',projectId:'island',width:640,height:360}
+  const render=settings=>Object.fromEntries(renderWizardProject(manifest,{...opts,...settings}).files.map(f=>[f.path,Buffer.from(f.bytes).toString()]))
+  const original=render({})
+  const file='src/game/PlayerOptions.ts'
+  assert.equal(original[file],undefined)
+  assert.doesNotMatch(original['vite.config.cjs'],/startupManifest/)
+  const requirements={version:1,profiles:[{profile:{mode:'pc',backend:'webgl2',width:1920,height:1080,hz:60},minimum:{cpu:'D',graphics:'D',memory:'E'}}]}
+  const services=render({savePolicy:'manual',deviceScore:true,requirements,delivery:true,resolution:'low',staticDetail:true})
+  assert.match(services[file],/new SaveManager\('island', 1\)/)
+  assert.match(services[file],/manual: 3/)
+  assert.match(services[file],/validateDeviceRequirements\(\{"version":1/)
+  assert.match(services[file],/0\.65/)
+  assert.match(services['vite.config.cjs'],/version.json/)
+  assert.match(services['src/game/Detail.worker.ts'],/installStaticDetailWorker3D\(\)/)
+  assert.match(services['src/game/Scenery.ts'],/batchScenery3D/)
+  assert.match(render({savePolicy:'hardcore'})[file],/write: false, load: false, delete: false/)
+  const checkpoint=render({savePolicy:'checkpoint'})
+  assert.match(checkpoint[file],/kind:'checkpoint'/)
+  assert.match(checkpoint['src/game/MyGame.ts'],/this\.checkpoint/)
+  assert.throws(()=>render({deviceScore:true,requirements:{version:9}}))
+  assert.throws(()=>render({resolution:'4k'}))
+  assert.throws(()=>render({savePolicy:'manual',template:'room'}))
+  assert.throws(()=>render({template:'room',portraits:{hero:{version:1,materials:{Face:{role:'invalid'}}}}}))
+})
+
+test('Room exports use engine quality planning and first-frame preparation',()=>{
+  const {files}=renderWizardProject(manifest,{projectName:'room',projectId:'island',width:640,height:360,template:'room',
+    maxHigh:1,maxShadows:3,actorCollisions:true,portraits:{hero:{version:1,materials:{Face:{role:'skin',moisture:0.5}}}}})
+  const script=Buffer.from(files.find(f=>f.path==='tools/room-entry.js').bytes).toString()
+  assert.match(script,/maxHigh:1, maxShadows:3/)
+  assert.match(script,/new CharacterQuality3D/)
+  assert.match(script,/preparation.first/)
+  assert.match(script,/actorCollisions:true/)
+  assert.match(script,/"moisture":0.5/)
 })

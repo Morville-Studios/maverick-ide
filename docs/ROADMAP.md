@@ -1,6 +1,20 @@
 # Maverick IDE roadmap — AI-first game creation workspace
 
-Owner direction, 25 December 2026. This is the active next-release prioritization and acceptance register. Reconcile the existing [IDE specification](SPEC-MAVERICK-IDE.md), [delivery gates](engineering/IDE-DELIVERY.md), [MCP/skills architecture](AI-MCP-SKILLS.md) and [competitive review](AI-GAME-WORKFLOW-COMPETITORS.md). Historical AC-1—AC-9 pilots and transferred source evidence remain valid only for their original scope; do not mark full UAT ready merely because those pilots passed. The local IDE package was 0.16.0 pinned to Maverick 0.16.0 when inspected; verify actual current package and published compatible engine before implementation. No version number, dependencies or engine release/adoption decisions are made by this document.
+Owner direction, 25 December 2026. This is the active next-release prioritization and acceptance register. Reconcile the existing [IDE specification](SPEC-MAVERICK-IDE.md), [delivery gates](engineering/IDE-DELIVERY.md), [MCP/skills architecture](AI-MCP-SKILLS.md) and [competitive review](AI-GAME-WORKFLOW-COMPETITORS.md). Historical AC-1—AC-9 pilots and transferred source evidence remain valid only for their original scope; do not mark full UAT ready merely because those pilots passed. The source baseline is Maverick IDE 0.16.0 with Maverick 1.1.0. See the [release record](RELEASE-0.16.0.md). IDE and engine versions advance independently.
+
+## Next release · Maverick 1.1 adoption
+
+The [1.1 integration record](MAVERICK-1.1.md) tracks the current npm pin, tested coverage and rollback. These milestones extend the workspace plan. Keep runtime implementation in Maverick and game state in the game.
+
+| Milestone | Available now | Next acceptance gate |
+| --- | --- | --- |
+| M11.1 · Project compatibility | Exact 1.1.0 pin, project-specific inventory and independent starter builds | Add a migration diff for package, lockfile and generated tools. Reopen a 1.0 project without writes and require explicit approval before migration. |
+| M11.2 · Player services | Opt-in scene saves, checkpoint policy, hardcore mode, delivery manifests and repair | Author game-specific snapshot adapters, test corruption and migrations across three releases, and verify interrupted repair with neighboring caches intact. Include Room only after the engine defines snapshot semantics. |
+| M11.3 · Character authoring | Material preview, JSON handoff, per-view budgets, first-frame preparation and device manifest selection | Add checked portrait sidecars and texture binding with undo. Compare close-ups and cold starts across recovery. Stream verified tiers during play with stable identity and collision bindings. |
+| M11.4 · Static scenery | Optional worker and batching helpers, Room frame diagnostics | Add cell selection and eligibility reports. Compare original, authored and generated geometry, draw counts and memory. Verify disposal and undo. |
+| M11.5 · Interaction and cinematics | Engine guide links, Room collision options and existing actor playback | Add grip, contact sweep and constraint inspection with fixtures for moving targets, camera cuts and recovery. Keep shot editing in Cinemo and pose authoring in Avatarium. |
+| M11.6 · Performance evidence | Independent quality and resolution, opt-in PC Device Score, validated requirements | Record representative play and explicit headset evidence per profile. Label unmeasured configurations. Adopt automatic game measurement and requirements generation only after Maverick publishes that API. |
+| M11.7 · Agent workflows | Generated instructions, typed examples and inventory filtering | Add checked MCP operations for the same settings and validation reports. Verify parity with the human workflow and block writes across project boundaries. |
 
 ## Goal and architecture
 
@@ -36,8 +50,33 @@ Maverick IDE is an AI-first game creation workbench with full human authoring, i
 
 ## Finite completion ledger
 
-There are 16 named checks: P1–P4 (4), A1–A6 (6), D1–D4 (4), R1–R2 (2). Initial state is **not yet assessed against this new scope**: existing implementation must be credited from direct inspection and reproduction, not automatically marked missing or complete. Record each check implemented/partial/missing, verification evidence and open approval; report counts against 16 without adding moving goalposts, and existing AC1–9 as their separate historical cohort. Stage work P -> A -> D -> R with independent prerequisites verified continuously; no release number or next dependency is approved by this plan. Stop for owner decisions on material scope, paid model/provider, dependency, destructive change or actual creative approval, not endless optimization. Do not start a parallel paid Work session, publish, push or alter downstream consumers merely to fulfill docs.
+There are 16 named checks: P1–P4 (4), A1–A6 (6), D1–D4 (4), R1–R2 (2). Use the baseline below and credit new work after inspection and reproduction. Record each check implemented/partial/missing, verification evidence and open approval; report counts against 16 without adding moving goalposts, and existing AC1–9 as their separate historical cohort. Stage work P -> A -> D -> R with independent prerequisites verified continuously; no release number or next dependency is approved by this plan. Stop for owner decisions on material scope, paid model/provider, dependency, destructive change or actual creative approval, not endless optimization. Do not start a parallel paid Work session, publish, push or alter downstream consumers merely to fulfill docs.
 
+
+### Carryover at the 0.16.0 source freeze
+
+Initial assessment from the [1.1 verification](MAVERICK-1.1.md), [Studio checks](engineering/STUDIO-CHECKS.md), [delivery gates](engineering/IDE-DELIVERY.md) and review of the server and editor entry points. **0 complete, 11 partial, 5 missing out of 16** under the expanded criteria. Partial means working components or evidence exist. Missing means the requested workflow was not found. Neither status certifies acceptance. Keep the historical AC pilots separate.
+
+| Check | Status | Evidence and next proof |
+| --- | --- | --- |
+| P1 | Partial | Wizard and trusted-folder launch work. Verify project hub switching, isolated requests, native picker, cross-drive and Unicode roots. Include M11.1 migration review. |
+| P2 | Partial | Checked saves, reopening and recovery work. Exercise dirty cancellation, Save As, rename, backup/restore and human-confirmed deletion in disposable projects. |
+| P3 | Missing | Implement ten persistent recents, stale entries and relinking. Verify removal preserves files. |
+| P4 | Partial | All 13 starter paths played independently. Repeat authoring and export from clean external roots for 2D and 3D. Cover M11.2 player state and repair. |
+| A1 | Missing | Add the visible stage ledger and local/offline planning. Apply the PM integration rules below. |
+| A2 | Partial | Map and Room editing exist. Prove a playable gray-box loop. Document unsupported Tiled/LDtk geometry and elevation round trips. Include M11.4 scenery and M11.5 interactions. |
+| A3 | Partial | Managed imports and provenance exist. Complete rights review, approved replacements, character materials and tier checks in M11.3. |
+| A4 | Partial | Code, visual rules and checked edits exist. Demonstrate human review, conflict and rollback of a proposed agent change. |
+| A5 | Missing | CLI generation and a written MCP contract exist. Implement and test a scoped MCP service with M11.7 operation parity. |
+| A6 | Partial | Play inspection and diagnostic capture exist. Exercise consent, timestamped feedback, bounded retries, approval and offline sync. |
+| D1 | Missing | Define a validated project scenario contract and game-owned handlers. |
+| D2 | Partial | Pause, step and breakpoints exist. Exercise stage 98 jumps, controlled mutations and receipts through both interfaces. |
+| D3 | Missing | Replay a named scenario deterministically and prove isolation from player saves. |
+| D4 | Partial | Standalone games work. Inspect production archives and test denial of scenario controls once handlers exist. |
+| R1 | Partial | Pilot journeys exist. Complete both creator journeys, full-game source debugging and profiling, responsive management UI, browser/input and physical accessibility checks. Record artist approval and M11.6 measurements separately. |
+| R2 | Partial | Ten workflows are mapped. Revalidate the comparisons, run the engineering audit and retest accepted fixes. |
+
+Start with P1 and M11.1 on disposable copies. Keep the multi-map management runtime proof with Maverick. The IDE owns the authoring and verification workflow. The [1.2 engine requests](MAVERICK-1.1.md#requests-for-maverick-12) track automatic requirements, resolution preferences, Room snapshots and portrait bindings. X1–X3 and ST1–ST3 remain separate follow-ons.
 
 ## Project management integration (owner decision, 25 December 2026)
 
@@ -57,3 +96,7 @@ This is a follow-on milestone after the current 16-check creation workspace plan
 
 Desktop delivery is IDE/build-tool scope, not a requirement to embed Electron, operating-system-specific packaging dependencies, IDE or MCP in the Maverick engine. Preserve the existing opt-in headless CLI for AI workflows without IDE; do not reverse engine platform parity exclusions by implication. 
 
+
+## Future release - Steam delivery and Steamworks
+
+Follow [STEAM-DELIVERY](STEAM-DELIVERY.md): ST1 Steam export and compliance readiness, ST2 optional Steamworks runtime plugin and IDE tools, ST3 actual Steam client/platform verification including optional Steam Deck. Separate from desktop export and current 16-check scope. Core Maverick and web games stay Steam-independent. No publication or live partner changes without explicit approval.

@@ -1,4 +1,11 @@
+import {examples} from './engine-examples.mjs'
 const topics=[
+  ['Measure a device','In New Project, enable PC Device Score. Test hardware in Graphics and supply only measured requirement profiles. Automatic gameplay measurement and requirements generation are planned for 1.2.','testDevice3D testHeadset3D validateDeviceRequirements describeDevice compareDevice deriveDeviceRatings'],
+  ['Verify and repair content','Enable production repair in New Project. Publish hashed assets first, index.html next and version.json last. Require a safe exit before applying repair.','GameAssetDelivery LoadingSession'],
+  ['Choose a save policy','Configure manual slots, scene checkpoints or hardcore mode in New Project. Save JSON gameplay snapshots and migrate them in the game. Studio saves remain separate.','SaveManager SaveSlots SavePolicy createSaveMenu'],
+  ['Budget characters','Import a verified device manifest in Room. Set per-actor budgets in New Project and inspect authored portrait materials in Room. Pair hair coverage and flow maps or retain the source hair.','CharacterQuality3D CharacterPreparation3D resolvePortrait3D validatePortrait3D deviceCharacter3D chooseCharacter3D CharacterStream3D'],
+  ['Optimize fixed scenery','Batch immutable scenery per cell. Compare draws in Room diagnostics. Prefer authored detail. Use the worker only on supported plain closed meshes and preserve originals on failure.','batchScenery3D StaticChunks3D StaticDetailCache3D installStaticDetailWorker3D'],
+  ['Animate contact','Supply valid motion bounds for swept animated contacts. Use the engine for grip tracks and constraints. Keep authored poses and shot timing in their source tools.','sweepAnimatedContact3D sweepAnimatedSurfaces3D nearestAnimatedContact3D solveBodyEffectors3D gripTrack3D InteractionSlots3D'],
   ['Move a player','Bind actions in src/game/InputPreset.ts for keyboard, pointer, gamepad and touch. Inspect held actions in Play.','InputManager controlProfile GamepadFeedback captureInputFrame','08-input-controls.html','Circus','examples/circus/'],
   ['Build a world','Use Map Studio for grids and timed Tiled IDs. Connect floors through explicit links and steer around moving actors in scene updates.','TileMap NavigationMesh3D NavigationTiles3D CrowdPaths3D steerCrowd3D GroundController3D','07-isometric-and-pathfinding.html'],
   ['Interact and collide','Author blockers in Object Studio. Test triggers with the Play overlay. Use shape casts for projectiles and joints for moving machinery.','RigidWorld2D castShape2D PhysicsWorld3D sliderJoint3D CharacterController3D InteractionSlots3D','09-collisions-and-physics.html','Kung Fu','examples/kungfu/'],
@@ -37,8 +44,20 @@ try{
   if(!response.ok)throw Error('Open this page from a running game in Maverick IDE.')
   const {version,modules,target}=await response.json()
   $('version').textContent='Installed Maverick '+version+(version===target?'':' · IDE targets '+target+'. Back up and test an upgrade on a copy. Opening a project leaves its dependencies unchanged.')
+  for(const {title,tip,code} of examples){
+    const [,names,specifier]=code.match(/^import \{ (.+) \} from '([^']+)'/)
+    const entry=modules.find(m=>m.specifier===specifier)
+    if(!entry||!names.split(', ').every(n=>entry.members.some(m=>m.name===n.replace(/^type /,''))))continue
+    const example=node('details',''),pre=node('pre','')
+    pre.style.overflow='auto'
+    pre.append(node('code',code))
+    example.append(node('summary',title),node('p',tip),pre)
+    $('examples').append(example)
+  }
   const available=new Set(modules.flatMap(m=>m.members.map(x=>x.name)))
   for(const [title,tip,names,lesson,demo,path] of topics){
+    if (!names.split(' ').some(n=>available.has(n))) continue
+    if (['Choose a save policy','Budget characters','Optimize fixed scenery','Animate contact'].includes(title) && !available.has('CharacterQuality3D')) continue
     const card=node('article','')
     card.append(node('h2',title),node('p',tip))
     for(const name of names.split(' ').filter(n=>available.has(n))){
@@ -66,7 +85,14 @@ async function inspect(){
   if(!file)return
   try{
     const data=JSON.parse(await file.text())
-    if(kind==='replay'){
+    if(kind==='requirements'||kind==='portrait'){
+      const engine=await import('@morvillestudios/maverick/production')
+      if(id!==generation)return
+      const validate=Reflect.get(engine,kind==='requirements'?'validateDeviceRequirements':'validatePortrait3D')
+      if(!validate)throw Error('This check requires Maverick 1.1.')
+      const result=validate(data)
+      $('details').textContent=kind==='portrait'?result.join(' · ')||'Valid portrait':JSON.stringify(result,null,2)
+    }else if(kind==='replay'){
       const engine=await import('@morvillestudios/maverick')
       if(id!==generation)return
       if(!engine.FixedReplay)throw Error('Replay checks require a newer game engine.')

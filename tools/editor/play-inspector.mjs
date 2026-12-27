@@ -1,3 +1,27 @@
+import * as runtime from '@morvillestudios/maverick';
+
+// Attribute scene and element costs without changing a game's existing sinks.
+export function attachDiagnostics(game,scenes) {
+  const Diagnostics=Reflect.get(runtime,'RuntimeDiagnostics');
+  if (!Diagnostics) return;
+  const own=new Diagnostics();
+  const managers=new Set([game.Elements,...scenes.map(scene=>scene.Elements)].filter(Boolean));
+  const attached=[], sinks=new Set();
+  if (game.runtimeDiagnostics instanceof Diagnostics) sinks.add(game.runtimeDiagnostics);
+  for (const manager of managers) {
+    if (!manager.diagnostics) {
+      manager.diagnostics=own;
+      attached.push(manager);
+    }
+    if (manager.diagnostics instanceof Diagnostics) sinks.add(manager.diagnostics);
+  }
+  return {
+    snapshots:()=>Array.from(sinks,sink=>sink.snapshot()),
+    reset:()=>own.resetCosts(),
+    dispose(){for (const manager of attached) if(manager.diagnostics===own) manager.diagnostics=undefined;}
+  };
+}
+
 let playDebugCanvas = null;
 export function disposeInspector() {
   playDebugCanvas?.remove();
@@ -34,26 +58,34 @@ function renderCollisionOverlay(game, playRoot) {
       if (++count > 500) return;
       const corners = [{ x: box.XPos, y: box.YPos }, { x: box.X2Pos, y: box.YPos }, { x: box.X2Pos, y: box.Y2Pos }, { x: box.XPos, y: box.Y2Pos }]
         .map(point => camera ? camera.worldToScreen(point) : point);
-      ctx.beginPath(); ctx.moveTo(corners[0].x, corners[0].y);
-      for (const corner of corners.slice(1)) ctx.lineTo(corner.x, corner.y);
+      ctx.beginPath();
+      if (box.config?.radius) {
+        const center={x:(corners[0].x+corners[2].x)/2,y:(corners[0].y+corners[2].y)/2};
+        ctx.arc(center.x,center.y,box.config.radius*(camera?.zoom??1),0,Math.PI*2);
+      } else {
+        ctx.moveTo(corners[0].x,corners[0].y);
+        for (const corner of corners.slice(1)) ctx.lineTo(corner.x,corner.y);
+      }
       ctx.closePath(); ctx.fillStyle = 'rgba(239,68,68,.18)'; ctx.fill();
       ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2; ctx.stroke();
     }
   }
 }
-export function drawInspector({ game, playRoot, sourceHit, loadingSnapshot, playTrace, playProfiler, managedProject, playSourceLines }) {
+export function drawInspector({ game, playRoot, sourceHit, loadingSnapshot, playTrace, playProfiler, meters, managedProject, playSourceLines }) {
   const output = document.getElementById('play-inspector');
   const current = game?.Scenes.Current;
   if (!game) { output.textContent = 'Start Play to inspect the active scene.'; document.getElementById('play-profile').replaceChildren(); return; }
   const lines = [`Game: ${game.Config.name}`, `Scene: ${current?.Id ?? 'none'}`, `Input focus: ${game.IsFocused ? 'yes' : 'no'}`];
   if (sourceHit) lines.push('Before ' + sourceHit.path + ':' + sourceHit.line, ...sourceHit.locals);
   if (loadingSnapshot) {
-    const {phase,stage,completed,total,error} = loadingSnapshot;
+    const {phase,stage,completed,total,error,warnings,target,requestId} = loadingSnapshot;
+    lines.push('Request '+requestId+' · '+target);
+    if (error) lines.push(error.stage+' · '+error.message);
+    for (const warning of warnings?.slice(0,8) ?? []) lines.push('Load warning · '+warning);
     lines.push('Load: ' + phase + ' ' + (stage ?? '') + ' ' + completed + '/' + total + (error?.assetId ? ' ' + error.assetId : ''));
   }
   if (current?.Map) lines.push(`Map: ${current.Map.Id} ${current.Map.Columns}×${current.Map.Rows}`);
-  const diagnostics = game.runtimeDiagnostics?.snapshot?.();
-  if (diagnostics?.live) {
+  for (const diagnostics of meters?.snapshots() ?? []) {
     lines.push('Tracked resources: ' + diagnostics.live.length);
     for (const lease of diagnostics.live.slice(0,20)) lines.push(lease.kind+' '+lease.name+' '+(lease.estimated?'~':'')+lease.bytes+' bytes');
     for (const cost of diagnostics.costs.slice(0,20)) lines.push(cost.name+' · peak '+cost.peakMs.toFixed(2)+' ms · failures '+cost.failures);
@@ -70,6 +102,12 @@ export function drawInspector({ game, playRoot, sourceHit, loadingSnapshot, play
   lines.push(`Objects: ${elements.length}`);
   for (const item of elements.slice(0, 100)) {
     const pos = item.getWorldPosition();
+    const set=item.Config.collisions;
+    if (set?.Active && document.getElementById('play-collisions').checked) {
+      const hooks=['Enter','Stay','Exit'].filter(name=>typeof set['onCollision'+name]==='function');
+      const hex=n=>'0x'+(n>>>0).toString(16);
+      lines.push(item.Config.name+' · '+set.Boxes.length+' shapes · layer '+hex(set.layer)+' mask '+hex(set.mask)+(hooks.length?' · triggers '+hooks.join(', '):''));
+    }
     let state = '';
     try { state = JSON.stringify(item.State); } catch { state = '[unavailable]'; }
     lines.push(`${item.Config.name} : ${item.Config.type} @ (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)})${item.Config.parent ? ` parent ${item.Config.parent}` : ''}`);

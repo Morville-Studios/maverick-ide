@@ -1,3 +1,4 @@
+import {gameBuildConfig} from '../editor/game-build-template.mjs'
 import {installRuntime} from './journey-runtime.mjs'
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
@@ -21,6 +22,7 @@ if (pilot === 'circus') {
   fs.copyFileSync(path.join(source, 'maverick.esm.d.ts'), path.join(root, 'maverick.esm.d.ts'));
 }
 fs.mkdirSync(path.join(root, 'tools'), { recursive: true });
+fs.writeFileSync(path.join(root,'vite.config.cjs'),gameBuildConfig(),{flag:'wx'})
 const manifest=JSON.parse(fs.readFileSync('tools/editor/new-project-template.json','utf8'))
 for (const file of manifest.files.filter(f=>/^tools\/project[\w-]*\.cjs$/.test(f.path))) {
   fs.writeFileSync(path.join(root,file.path),file.text)

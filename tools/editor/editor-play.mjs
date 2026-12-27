@@ -1,4 +1,4 @@
-import { drawInspector, disposeInspector } from './play-inspector.mjs';
+import { attachDiagnostics, drawInspector, disposeInspector } from './play-inspector.mjs';
 import { dependencies, loadingAssets, resolveBundles, assetFile } from './loading-project.mjs';
 import { inspectProjectResources } from './project-browser.mjs';
 import { attachPlayProfiler } from './play-profiler.mjs';
@@ -14,7 +14,7 @@ export function bindPlay(state, {
   let playTrace = [];
   let playTraceRestorers = [];
   let playTraceChannel = null;
-  let playProfiler = null;
+  let playProfiler = null, meters;
   let restorePlayBreakpoints = null;
   let sourceHit = null;
   let playStepping = false;
@@ -71,7 +71,7 @@ export function bindPlay(state, {
     }
   }
   function renderPlayInspector() {
-    drawInspector({ game: activePlayGame, playRoot, sourceHit, loadingSnapshot, playTrace, playProfiler, managedProject: state.managedProject, playSourceLines });
+    drawInspector({ game: activePlayGame, playRoot, sourceHit, loadingSnapshot, playTrace, playProfiler, meters, managedProject: state.managedProject, playSourceLines });
   }
   function populateBreakpoints(select, ids, selected) {
     select.replaceChildren(new Option('No breakpoint', ''));
@@ -89,6 +89,7 @@ export function bindPlay(state, {
     void indexPlaySource(state.managedProject, scenes);
     const breakSelect = document.getElementById('play-break-scene'), selectedBreak = breakSelect.value;
     populateBreakpoints(breakSelect, scenes.map(scene => scene.Id), selectedBreak);
+    meters = attachDiagnostics(activePlayGame, scenes);
     playProfiler = attachPlayProfiler(activePlayGame, scenes);
     restorePlayBreakpoints = attachSceneBreakpoints(activePlayGame, scenes,
       id => !playStepping && !playPaused && document.getElementById('play-break-scene').value === id,
@@ -112,10 +113,11 @@ export function bindPlay(state, {
     clearInterval(playInspectorTimer); playInspectorTimer = null;
     restorePlayBreakpoints?.(); restorePlayBreakpoints = null;
     playProfiler?.dispose(); playProfiler = null;
+    meters?.dispose(); meters = undefined;
     disposeInspector();
     renderPlayInspector();
   }
-  document.getElementById('reset-play-profile').addEventListener('click', () => { playProfiler?.reset(); renderPlayInspector(); });
+  document.getElementById('reset-play-profile').addEventListener('click', () => { playProfiler?.reset(); meters?.reset(); renderPlayInspector(); });
 
   document.getElementById('play-break-scene').addEventListener('change', event => { breakpointState?.set(event.target.value); });
 
@@ -270,7 +272,8 @@ export function bindPlay(state, {
         playRoot.style.display = 'block';
         const id = quickPlay ? state.managedSceneId : state.managedProject.index.startupSceneId;
         if (typeof game.launchProject === 'function' && typeof game.launch === 'function') {
-          game.mount(playRoot, {deferStart:true});
+          if (!quickPlay && typeof game.mountMaverickPlayer === 'function') game.mountMaverickPlayer(playRoot);
+          else game.mount(playRoot, {deferStart:true});
           const request = game.launchProject(id,quickPlay);
           attachPlayTrace(game, state.managedProject);
           observeLaunch(game, request, "Playing saved scene '" + id + "' with the project's real classes.");

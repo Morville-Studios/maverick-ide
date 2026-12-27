@@ -1,3 +1,4 @@
+import {gameBuildConfig} from '../editor/game-build-template.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import {execFileSync} from 'node:child_process'
@@ -18,6 +19,7 @@ function prepare(mode){
     fs.cpSync(path.join(repo,'fixtures/management'),root,{recursive:true,
       filter:source=>!['node_modules','dist','.artifacts'].includes(path.basename(source))})
     fs.mkdirSync(path.join(root,'tools'),{recursive:true})
+    fs.writeFileSync(path.join(root,'vite.config.cjs'),gameBuildConfig(),{flag:'wx'})
     const manifest=JSON.parse(fs.readFileSync(path.join(repo,'tools/editor/new-project-template.json')))
     for(const file of manifest.files.filter(item=>/^tools\/project[\w-]*\.cjs$/.test(item.path)))
       fs.writeFileSync(path.join(root,file.path),file.text)

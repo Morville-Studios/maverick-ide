@@ -1,0 +1,111 @@
+// Run with npm run verify:player. Only create and operate on disposable games.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import {pathToFileURL} from 'node:url'
+import {createHash} from 'node:crypto'
+import {execFileSync} from 'node:child_process'
+import {setTimeout as wait} from 'node:timers/promises'
+import {browserSession} from './browser-session.mjs'
+import {editorBrowser} from './editor-browser.mjs'
+import {installRuntime,npm} from './journey-runtime.mjs'
+
+fs.mkdirSync('.artifacts',{recursive:true})
+const fixtures=fs.mkdtempSync(path.resolve('.artifacts/player-services-'))
+for(const policy of ['manual','checkpoint','hardcore']){
+  const root=path.join(fixtures,policy,'game')
+  console.log('Player fixture',root)
+  execFileSync(process.execPath,['tools/qa/scaffold.mjs',root,'--static-detail','true','--save-policy',policy,'--resolution','medium','--device-score','true','--delivery','true'])
+  installRuntime(root)
+  npm(['test'],root)
+  npm(['run','build'],root)
+  const dist=path.join(root,'dist')
+  const metadata=JSON.parse(fs.readFileSync(path.join(dist,'version.json'),'utf8'))
+  assert.equal(metadata.gameId,'game')
+  assert.ok(metadata.startup.some(f=>f.url==='index.html'))
+  assert.ok(metadata.startup.some(f=>f.url.endsWith('.js')))
+  for(const {url,sha256} of metadata.startup){
+    assert.doesNotMatch(url,/gpu-backend-|three-gpu-|actors-/)
+    assert.equal(createHash('sha256').update(fs.readFileSync(path.join(dist,url))).digest('hex'),sha256,url)
+  }
+  const {createServer,preview}=await import(pathToFileURL(path.join(root,'node_modules/vite/dist/node/index.js')))
+  for(const production of [false,true]){
+    const server=production ? await preview({root,configFile:false,preview:{host:'127.0.0.1',port:0}})
+      : await createServer({root,server:{host:'127.0.0.1',port:0}})
+    let browser
+    try {
+      if(!production)await server.listen()
+      browser=await browserSession(editorBrowser)
+      const {socket}=browser,calls=new Map(),errors=[]
+      let serial=0
+      socket.onmessage=e=>{
+        const m=JSON.parse(e.data)
+        if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.exception?.description)
+        calls.get(m.id)?.(m)
+      }
+      const send=(method,params={})=>new Promise((resolve,reject)=>{
+        const id=++serial
+        const timer=setTimeout(()=>reject(Error(method+' timed out')),30000)
+        calls.set(id,m=>{clearTimeout(timer);calls.delete(id);m.error?reject(Error(m.error.message)):resolve(m.result)})
+        socket.send(JSON.stringify({id,method,params}))
+      })
+      const evaluate=async expression=>{
+        const {result,exceptionDetails}=await send('Runtime.evaluate',{expression,returnByValue:true})
+        if(exceptionDetails)throw Error(exceptionDetails.exception?.description)
+        return result.value
+      }
+      const ready=async()=>{
+        for(let i=0;i<400;i++){
+          await wait(100)
+          if(await evaluate("!!document.querySelector('#game-root canvas') && !document.querySelector('[data-maverick-loading]') && !!document.querySelector('dialog')"))return
+        }
+        throw Error(JSON.stringify(errors)+' '+await evaluate('document.body.innerText'))
+      }
+      await send('Page.enable')
+      await send('Runtime.enable')
+      await send('Page.navigate',{url:'http://127.0.0.1:'+server.httpServer.address().port+'/'})
+      await ready()
+      const state=await evaluate(`(()=>{
+        const el=document.querySelector('dialog')
+        const button=label=>[...el.querySelectorAll('button')].find(b=>b.textContent===label||b.getAttribute('aria-label')===label)
+        if('${policy}'==='manual')button('Save')?.click()
+        return {scale:el.querySelector('[aria-label="Render scale"]')?.value,
+          write:!!button('Save'),load:!!button('Load'),score:!!button('Test device'),save:el.textContent.includes('Game saved.'),
+          repair:!!button('Repair game files'),text:el.textContent.slice(0,400)}
+      })()`)
+      console.log(production?'Production':'Dev',state)
+      assert.equal(state.scale,'0.8')
+      assert.equal(state.score,true)
+      assert.equal(state.write,policy==='manual')
+      assert.equal(state.load,policy!=='hardcore')
+      assert.equal(state.save,policy==='manual')
+      const progress=await evaluate("Object.values(localStorage).find(value=>value.includes('starter'))")
+      if(policy==='checkpoint')assert.ok(progress)
+      assert.equal(state.repair,production)
+      if(production){
+        await evaluate(`window.confirm=()=>true; document.querySelector('button[aria-label="Repair game files"]').click()`)
+        for(let i=0;i<150;i++){
+          await wait(100)
+          if(await evaluate("performance.getEntriesByType('navigation')[0]?.type==='reload'"))break
+        }
+        assert.equal(await evaluate("performance.getEntriesByType('navigation')[0]?.type"),'reload')
+      }else await send('Page.reload',{ignoreCache:true})
+      await ready()
+      if(policy==='checkpoint'&&!production){
+        assert.equal(await evaluate("Object.values(localStorage).find(value=>value.includes('starter'))"),progress)
+      }
+      if(policy!=='hardcore')assert.equal(await evaluate(`(()=>{
+        const dialog=document.querySelector('dialog')
+        const load=[...dialog.querySelectorAll('button')].find(b=>b.textContent==='Load')
+        load.click()
+        return dialog.textContent.includes('Game loaded.')
+      })()`),true)
+      await wait(500)
+      assert.deepEqual(errors,[])
+    } finally {
+      browser?.close()
+      await server.close()
+    }
+  }
+}
+console.log('PASS: manual, checkpoint and hardcore, preview and production menus, save, reload, restore and verified production repair')

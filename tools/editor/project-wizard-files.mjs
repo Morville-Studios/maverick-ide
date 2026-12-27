@@ -1,3 +1,7 @@
+import { gameBuildConfig } from './game-build-template.mjs';
+import { roomPlayer } from './room-player-template.mjs';
+import { playerOptions, deliveryPlugin, scenerySource } from './player-options-template.mjs';
+import * as production from '@morvillestudios/maverick/production';
 const manifestPath = 'tools/editor/new-project-template.json';
 const markerPath = '.maverick-init-in-progress.json';
 const idPattern = /^[a-z][a-z0-9-]*$/;
@@ -19,26 +23,51 @@ function safeRelative(relative) {
 }
 
 export function validateWizardOptions(options) {
-  const { profile = 'balanced', projectName, projectId, width, height, template = 'starter', renderer = 'three', inputPreset = 'keyboard', startupScene = 'starter', basePath = './' } = options ?? {};
+  const { staticDetail=false, portraits={}, resolution='high', savePolicy='none', deviceScore=false, delivery=false, requirements, actorCollisions=false, maxHigh=2, maxShadows=4 } = options ?? {};
+  const { backend = 'auto', profile = 'balanced', projectName, projectId, width, height, template = 'starter', renderer = 'three', inputPreset = 'keyboard', startupScene = 'starter', basePath = './' } = options ?? {};
+  if (!['low','medium','high'].includes(resolution)) fail('Choose a resolution.');
+  if (!['none','manual','checkpoint','hardcore'].includes(savePolicy) || template==='room' && savePolicy!=='none') fail('Scene saves require a 2D project.');
+  if (![deviceScore,delivery,actorCollisions,staticDetail].every(v=>typeof v==='boolean')) fail('Invalid player option.');
+  if (![maxHigh,maxShadows].every(v=>Number.isInteger(v)&&v>=0&&v<=128)) fail('Use character limits from 0 to 128.');
+  if (!portraits || typeof portraits!=='object' || Array.isArray(portraits)) fail('Portraits must be keyed by actor ID.');
+  for (const [id,portrait] of Object.entries(portraits)) {
+    if (!idPattern.test(id) || template!=='room') fail('Use a Room actor ID for portraits.');
+    const validate = Reflect.get(production,'validatePortrait3D');
+    if (!validate) fail('Launch the IDE without a project to validate 1.1 portraits.');
+    validate(portrait);
+  }
+  if (requirements !== undefined) {
+    if (!deviceScore) fail('Enable Device Score before adding measured requirements.');
+    const validate = Reflect.get(production,'validateDeviceRequirements');
+    if (!validate) fail('Launch the IDE without a project to validate 1.1 requirements.');
+    validate(requirements);
+  }
+  if (!['auto','webgl2','webgpu'].includes(backend)) fail('Unsupported Room backend.');
+  if (template === 'room' && startupScene !== 'starter') fail('The 3D room starts directly in the game.');
   if (!['performance', 'balanced', 'quality'].includes(profile)) fail('Unsupported graphics profile.');
   if (!idPattern.test(projectName) || !idPattern.test(projectId)) fail('Project name and ID must start with a lowercase letter and contain only lowercase letters, digits or hyphens.');
   if (![width, height].every(value => Number.isSafeInteger(value) && value >= 64 && value <= 4096)) fail('Logical width and height must be whole pixels from 64 to 4096.');
-  if (!['starter', 'blank', 'platformer', 'top-down', 'isometric', 'visual-game'].includes(template)) fail('Unsupported project starter template.');
+  if (!['room', 'starter', 'blank', 'platformer', 'top-down', 'isometric', 'visual-game'].includes(template)) fail('Unsupported project starter template.');
   if (!['starter', 'title'].includes(startupScene)) fail('Unsupported startup scene.');
   if (!['canvas2d', 'webgl2', 'three'].includes(renderer)) fail('Unsupported renderer.');
   if (!['keyboard', 'keyboard-gamepad', 'all'].includes(inputPreset)) fail('Unsupported input preset.');
   if (!/^(?:\.\/|\/(?:[a-zA-Z0-9._~-]+\/)*)$/.test(basePath) ||
       basePath.startsWith('/') && basePath.split('/').some(part => part === '.' || part === '..')) fail('Build base path must be ./, /, or an absolute URL path ending in /.');
-  return { profile, projectName, projectId, width, height, template, renderer, inputPreset, startupScene, basePath };
+  return { staticDetail, portraits, resolution, savePolicy, deviceScore, delivery, requirements, actorCollisions, maxHigh, maxShadows, backend, profile, projectName, projectId, width, height, template, renderer, inputPreset, startupScene, basePath };
 }
 
 /** Render the generated CLI scaffold for browser folder creation. */
 export function renderWizardProject(manifest, options) {
-  const { profile, projectName, projectId, width, height, template, renderer, inputPreset, startupScene, basePath } = validateWizardOptions(options);
+  const config = validateWizardOptions(options);
+  const player = config.savePolicy!=='none' || config.delivery || config.deviceScore || config.resolution!=='high';
+  const { backend, profile, projectName, projectId, width, height, template, renderer, inputPreset, startupScene, basePath } = config;
   if (manifest?.schemaVersion !== 1 || manifest.baseName !== 'wizard-template' || manifest.baseId !== 'wizard-template' || !Array.isArray(manifest.files) || !Array.isArray(manifest.directories)) fail('Unsupported project wizard template.');
   const entries = new Map(manifest.files.map(entry => [entry.path, entry]));
   if (entries.size !== manifest.files.length) fail('Duplicate wizard template path.');
-  if (template !== 'starter' || startupScene !== 'starter') {
+  if (template === 'room') {
+    if (entries.has('public/room.json')) fail('Room already exists in template.');
+    entries.set('public/room.json',{path:'public/room.json',text:json(production.starterRoom())});
+  } else if (template !== 'starter' || startupScene !== 'starter') {
     const variant = manifest.variants?.[`${template}:${startupScene}`];
     if (!variant || !Array.isArray(variant.writes) || !Array.isArray(variant.deletes)) fail(`Missing wizard variant ${template}:${startupScene}.`);
     for (const relative of variant.deletes) {
@@ -49,6 +78,13 @@ export function renderWizardProject(manifest, options) {
       entries.set(entry.path, entry);
     }
   }
+  if (config.staticDetail) {
+    const worker = "import {installStaticDetailWorker3D} from '@morvillestudios/maverick/production'\ninstallStaticDetailWorker3D()\n";
+    for (const [path,text] of [['src/game/Detail.worker.ts',worker],['src/game/Scenery.ts',scenerySource]]) {
+      entries.set(path,{path,text});
+    }
+  }
+  if (player) entries.set('src/game/PlayerOptions.ts',{path:'src/game/PlayerOptions.ts',text:playerOptions(config)});
   const paths = new Set();
   const files = Array.from(entries.values()).map(entry => {
     const relative = entry?.path;
@@ -66,10 +102,43 @@ export function renderWizardProject(manifest, options) {
       content = json(data);
     } else if (relative === 'src/generated/registerProject.ts' && template === 'visual-game') {
       content = requireReplacement(content, JSON.stringify(manifest.baseId), JSON.stringify(projectId), relative);
+    } else if (relative === 'vite.config.cjs') {
+      content = gameBuildConfig(content);
+      if (config.delivery) content = deliveryPlugin(projectId) + content.replace('[gameChunks,', '[gameChunks, startupManifest,');
+    } else if (relative === 'tools/room-entry.js') {
+      content = roomPlayer(projectId,profile,backend,config,player);
     } else if (relative === 'src/main.ts') {
       content = requireReplacement(content, 'shell: { title: document.title }',
         "shell: { title: document.title, profile: '" + profile + "', independentResolution: true, accessibility: {}, storageKey: '" + projectId + "' }", relative);
+      if (player) content=content.replace(/    game\.mount\(root, .*deferStart.*;/,'    game.mountMaverickPlayer(root);')
     } else if (relative === 'src/game/MyGame.ts') {
+      if (player) {
+        const scale=config.resolution!=='high'
+        const method = `  mountMaverickPlayer(root: HTMLElement) {
+    const player = playerOptions(this);
+    this.mount(root, {deferStart:true, shell:{...player.shell, title:document.title, profile:'${profile}', independentResolution:true, accessibility:{}, storageKey:'${projectId}'}});
+${scale?"    initialResolution(root, '"+projectId+"');":''}
+${config.savePolicy==='checkpoint'?'    this.checkpoint = player.checkpoint;':''}
+  }
+
+`
+        content = "import { playerOptions"+(scale?', initialResolution':'')+" } from './PlayerOptions';\n"+requireReplacement(content,'  managedLaunch = false;',method+'  managedLaunch = false;',relative);
+      }
+      if (config.savePolicy==='checkpoint') {
+        // Scenes without preload assets have no bundle in the loading plan.
+        content = "import project from '../../maverick.project.json';\n" + requireReplacement(content,
+          '  managedLaunch = false;', '  checkpoint?: () => boolean;\n  managedLaunch = false;',relative);
+        content = requireReplacement(content, '    const managed = this as', `    for (const {kind, id} of project.resources) {
+      if (kind !== 'scene' || !this.Scenes.has(id)) continue;
+      const scene = this.Scenes.get(id);
+      const enter = scene.onEnter.bind(scene);
+      scene.onEnter = game => {
+        enter(game);
+        if (this.checkpoint && !this.checkpoint()) console.warn("Scene checkpoint unavailable");
+      };
+    }
+    const managed = this as`,relative);
+      }
       content = requireReplacement(content, 'width: 640, height: 360', `width: ${width}, height: ${height}`, relative);
     } else if (relative === 'src/game/InputPreset.ts' && inputPreset !== 'keyboard') {
       if (inputPreset === 'all') {
@@ -96,6 +165,12 @@ export function renderWizardProject(manifest, options) {
     } else if (relative === 'README.md') {
       content = requireReplacement(content, `# ${manifest.baseName}\n`, `# ${projectName}\n`, relative);
       content += '\n## First experiment\n\nStart in src/game/InputPreset.ts. Change a key binding and test the action in the browser. Adjust the graphics menu in src/main.ts. The default starter uses WebGL2. Choose a resolution independently of the graphics profile.\n\nTry [the playable examples](https://maverick.morvillestudios.com/examples.html), [input lesson](https://maverick.morvillestudios.com/08-input-controls.html) and [feature guide](https://github.com/Morville-Studios/maverick/blob/master/docs/AI-GUIDE.md).\n';
+    }
+    if (relative === 'AGENTS.md' || relative === 'README.md') {
+      content += '\n## Room startup\n\nWhen public/room.json exists, tools/room-entry.js takes over from src/main.ts. Edit the room in Room Studio and actor input in src/game/RoomBehavior.ts. WASD moves a player actor. Press R to recover graphics. Use the Graphics menu to select Auto, WebGPU or WebGL2. Cinematic shading and emitters require WebGL2.\n';
+      content += '\n## Maverick 1.1.0 player services\n\nInspect the installed declarations and docs/HANDOFF-110.md in the npm package. Use GameAssetDelivery for verified startup content and repair. Deploy version.json last. Device Score is an opt-in hardware test. Measure requirements manually. Automatic game benchmarking is future work. When present, src/game/PlayerOptions.ts owns player services. Scene saves restart a scene. Extend their validation, snapshots and migrations for game-specific progress. Never use player saves for editor data. For Room use CharacterQuality3D, CharacterPreparation3D and authored portrait maps. Prefer deviceCharacter3D and chooseCharacter3D for verified device packs. Use StaticDetailCache3D only in a worker for eligible untextured props. Keep the original asset.\n';
+      if (config.staticDetail) content += '\nUse prepareScenery from src/game/Scenery.ts on eligible meshes. Batch only immutable cells and dispose batches before editing. Allow module workers under your hosting policy.\n';
+      if (template === 'room') content = content.replace(/## First experiment[^]*?Try \[the playable/, '## First experiment\n\nOpen public/room.json and change the beacon spin. Reload to check the result.\n\nTry [the playable');
     }
     return { path: relative, bytes: encoder.encode(content) };
   });

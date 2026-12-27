@@ -29,6 +29,7 @@ await studioCheck('hosted',async ({origin,socket})=>{
   await navigate(send,origin+'/tools/editor/engine-guide.html');
   const guide = await send('Runtime.evaluate',{awaitPromise:true,expression: `(async () => {
     for(let i=0;i<150&&!document.querySelector('#results details');i++)await new Promise(r=>setTimeout(r,100))
+    if(document.querySelectorAll('#examples details').length!==9)throw Error('Missing typed game examples')
     const search=document.querySelector('#search')
     search.value='createGraphicsSession3D'
     search.dispatchEvent(new Event('input'))

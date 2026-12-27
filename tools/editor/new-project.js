@@ -3,6 +3,15 @@ import { validateWizardOptions, renderWizardProject, writeWizardProject } from '
 import { openManagedProject } from './managed-project.mjs';
 
 const $ = id => document.getElementById(id);
+function syncStarter() {
+  const room = $('template').value === 'room';
+  $('character-controls').hidden = !room;
+  $('save-policy').disabled = room;
+  $('room-options').hidden = !room;
+  for (const id of ['startup-scene','input-preset','width','height']) $(id).disabled = room;
+}
+$('template').onchange = syncStarter;
+syncStarter();
 let idEdited = false;
 function status(message, error = false) { $('status').textContent = message; $('status').classList.toggle('error', error); }
 function slug(value) { return value.toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').replace(/^[^a-z]+/, 'game-'); }
@@ -13,7 +22,14 @@ $('create').addEventListener('click', async () => {
   $('next').hidden = true;
   status('');
   try {
-    const options = { profile: $('profile').value, projectName: $('project-name').value.trim(), projectId: $('project-id').value.trim(), width: Number($('width').value), height: Number($('height').value), template: $('template').value, inputPreset: $('input-preset').value, startupScene: $('startup-scene').value, basePath: $('base-path').value.trim() };
+    const room = $('template').value === 'room';
+    const options = {
+      staticDetail:$('static-detail').checked, resolution:$('resolution').value, delivery:$('delivery').checked, deviceScore:$('device-score').checked,
+      requirements:$('requirements').value.trim()?JSON.parse($('requirements').value):undefined,
+      portraits:room && $('portraits').value.trim()?JSON.parse($('portraits').value):{},
+      savePolicy:room?'none':$('save-policy').value, actorCollisions:room && $('actor-collisions').checked,
+      maxHigh:Number($('max-high').value),maxShadows:Number($('max-shadows').value),
+      backend: $('room-options').hidden ? 'auto' : $('backend').value, profile: $('profile').value, projectName: $('project-name').value.trim(), projectId: $('project-id').value.trim(), width: Number($('width').value), height: Number($('height').value), template: $('template').value, inputPreset: $('input-preset').value, startupScene: $('startup-scene').disabled ? 'starter' : $('startup-scene').value, basePath: $('base-path').value.trim() };
     validateWizardOptions(options);
     // A network wait can consume the browser's transient user activation.
     if (!window.showDirectoryPicker) throw new Error('Local folder creation needs a supported browser on localhost or HTTPS. Try Edge or Chrome.');

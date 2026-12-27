@@ -13,9 +13,12 @@ code{color:#a9caff}#results p{border-top:1px solid #34445d;padding-top:1rem}
 <p id="version">Reading the game's installed types…</p>
 <p>Choose a task for suggested APIs or search every public module. Use imports in authored TypeScript. For JavaScript, omit type imports. Verify changes with <code>npm run check:project</code> and <code>npm run build</code>.</p>
 <section id="topics"></section>
-<details><summary>Inspect replay or shader data</summary>
-<p>Choose a local JSON snapshot from FixedReplay.snapshot() or a shader graph. Files stay in this browser. Replay inspection shows inputs and checkpoints without running game code.</p>
-<select id="kind" aria-label="Data type"><option value="replay">Fixed replay</option><option value="material">Material graph</option><option value="post">Post-processing graph</option></select>
+<h2>TypeScript examples</h2>
+<p>Use these in authored game files. Each example imports the installed engine directly.</p>
+<section id="examples"></section>
+<details><summary>Inspect player or rendering data</summary>
+<p>Choose a local replay, shader graph, version 1 requirements document or portrait JSON. Files stay in this browser. Replay inspection shows inputs and checkpoints without running game code.</p>
+<select id="kind" aria-label="Data type"><option value="replay">Fixed replay</option><option value="requirements">Device requirements</option><option value="portrait">Portrait materials</option><option value="material">Material graph</option><option value="post">Post-processing graph</option></select>
 <input type="file" id="source" accept=".json" aria-label="Diagnostic JSON"><input type="range" hidden id="tick" aria-label="Recorded tick">
 <pre id="details" style="white-space:pre-wrap"></pre></details>
 <h2 id="api">Project API</h2>

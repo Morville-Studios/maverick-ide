@@ -40,6 +40,13 @@ fieldset{min-width:0;margin:10px 0;padding:8px;border:1px solid #52717e}fieldset
 <label>Brush<select id="brush"><option>Steps</option><option>Ramp east</option><option>Ramp south</option><option>Ramp west</option><option>Ramp north</option><option>Bridge</option><option>Erase</option></select></label>
 <label>Centre height<input id="elevation" type="number" min="0" max="100" step=".1" value=".3"></label>
 <label>Ground color<input type="color" id="ground" value="#68af84"></label>
+<details id="routes"><summary>Test a route</summary>
+<small>While open, clicks select start and goal. Switch decks between clicks. The route uses tile heights and static solids. A link connects the two selections directly.</small>
+<label>Connection<select id="link-kind"><option value="none">Walk only</option><option value="ladder">Ladder</option><option value="door">Door</option><option value="jump">Jump</option></select></label>
+<label><input id="link-busy" type="checkbox"> Reserve link for another NPC</label>
+<p id="route-result" aria-live="polite">Choose a start.</p>
+<small>Copy this example into game code to use the free link. Preview choices stay outside the saved room.</small>
+<textarea id="route-source" readonly aria-label="Route TypeScript" style="width:100%" rows="4"></textarea></details>
 <div id="terrain"></div>
 <button id="stairs">Try staircase</button>
 <button id="crossing">Try stacked walkways</button>
@@ -48,6 +55,25 @@ fieldset{min-width:0;margin:10px 0;padding:8px;border:1px solid #52717e}fieldset
 <div id="tree"></div></aside>
 <div id="stage"><output id="metrics"></output></div>
 <aside>
+<details id="portrait-panel" hidden><summary>Portrait preview · WebGL2</summary>
+<p>Choose an actor and an exact GLB material. Preview changes are temporary. Use the resulting JSON in the Room player’s portraits table.</p>
+<label>Material<select id="portrait-material"></select></label>
+<label>Surface<select id="portrait-role"><option>skin</option><option>eye</option><option>hair</option><option>lip</option><option>lash</option><option>standard</option></select></label>
+<label>Moisture or iris depth<input type="range" id="portrait-weight" min="0" max="1" step=".05" value=".3"></label>
+<label>Cosmetic tint<input type="color" id="portrait-tint" value="#ce746e"></label>
+<label>Layer strength<input type="range" id="portrait-strength" min="0" max="1" step=".05" value=".2"></label>
+<button id="portrait-preview">Preview layer</button><button id="portrait-reset">Restore originals</button>
+<output id="portrait-note"></output>
+<textarea id="portrait-json" readonly aria-label="Room player portraits" rows="5" style="width:100%"></textarea></details>
+<details id="device-import" hidden><summary>Device model budget</summary>
+<p>Choose Device budget in Detail tier. Check a trusted glb-build manifest against its expected identity. The selected GLB is imported as a fixed tier.</p>
+<label>Project<input id="pack-project"></label><label>Revision<input id="pack-revision"></label><label>Member<input id="pack-member"></label>
+<label>Device<input id="pack-device" placeholder="Unknown uses cheapest compatible tier"></label>
+<label>Visible instances<input id="pack-count" type="number" value="1" min="1"></label>
+<label>Transfer MiB<input id="pack-transfer" type="number" value="7" min="1"></label>
+<label>Resident MiB<input id="pack-memory" type="number" value="40" min="1"></label>
+<label>Triangles<input id="pack-triangles" type="number" value="360000" min="1"></label>
+<output id="pack-result"></output></details>
 <details id="graphics"><summary>Preview &amp; diagnostics</summary>
 <label>Resolution<select id="resolution"><option value=".5">Low</option><option value=".75">Medium</option><option value="1" selected>High</option></select></label>
 <small>Studio uses WebGL2 for cinematic shading and particles. Compare the current base frame without Studio effects in a separate graphics session.</small>

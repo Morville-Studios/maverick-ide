@@ -93,7 +93,11 @@ try {
   assert.equal(fs.readFileSync(path.join(profile,zip)).readUInt32LE(0),0x04034b50)
   const assets=fs.readdirSync(path.join(project,'dist/assets')).filter(f=>f.endsWith('.js'))
   assert.ok(assets.length>0)
-  for(const file of assets)assert.doesNotMatch(read('dist/assets/'+file),/__maverickPlayLine/)
+  for(const file of assets){
+    const source=read('dist/assets/'+file)
+    assert.doesNotMatch(source,/__maverickPlayLine/)
+    assert.ok(Buffer.byteLength(source)<=500000,file+' exceeds the Vite default chunk budget')
+  }
   built=await preview({root:project,configFile:false,preview:{host:'127.0.0.1',port:0}})
   await send('Page.addScriptToEvaluateOnNewDocument',{source:`
     window.draws=0
