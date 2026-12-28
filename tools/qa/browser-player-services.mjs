@@ -1,3 +1,4 @@
+import {playerSession} from './player-session.mjs'
 // Run with npm run verify:player. Only create and operate on disposable games.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -36,33 +37,20 @@ for(const policy of ['manual','checkpoint','hardcore']){
     try {
       if(!production)await server.listen()
       browser=await browserSession(editorBrowser)
-      const {socket}=browser,calls=new Map(),errors=[]
-      let serial=0
-      socket.onmessage=e=>{
-        const m=JSON.parse(e.data)
-        if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.exception?.description)
-        calls.get(m.id)?.(m)
-      }
-      const send=(method,params={})=>new Promise((resolve,reject)=>{
-        const id=++serial
-        const timer=setTimeout(()=>reject(Error(method+' timed out')),30000)
-        calls.set(id,m=>{clearTimeout(timer);calls.delete(id);m.error?reject(Error(m.error.message)):resolve(m.result)})
-        socket.send(JSON.stringify({id,method,params}))
-      })
-      const evaluate=async expression=>{
-        const {result,exceptionDetails}=await send('Runtime.evaluate',{expression,returnByValue:true})
-        if(exceptionDetails)throw Error(exceptionDetails.exception?.description)
-        return result.value
-      }
-      const ready=async()=>{
-        for(let i=0;i<400;i++){
-          await wait(100)
-          if(await evaluate("!!document.querySelector('#game-root canvas') && !document.querySelector('[data-maverick-loading]') && !!document.querySelector('dialog')"))return
-        }
-        throw Error(JSON.stringify(errors)+' '+await evaluate('document.body.innerText'))
-      }
+      const {send,evaluate,ready,errors}=playerSession(browser)
       await send('Page.enable')
       await send('Runtime.enable')
+      if(production)await send('Page.addScriptToEvaluateOnNewDocument',{source:`
+        const networkFetch=window.fetch.bind(window)
+        window.fetch=(url,...rest)=>{
+          if(window.interrupt && String(url?.url??url).includes('version.json')){
+            window.interrupt=false
+            window.interrupted=true
+            return Promise.reject(new TypeError('Fixture connection interrupted'))
+          }
+          return networkFetch(url,...rest)
+        }
+      `})
       await send('Page.navigate',{url:'http://127.0.0.1:'+server.httpServer.address().port+'/'})
       await ready()
       const state=await evaluate(`(()=>{
@@ -83,6 +71,27 @@ for(const policy of ['manual','checkpoint','hardcore']){
       if(policy==='checkpoint')assert.ok(progress)
       assert.equal(state.repair,production)
       if(production){
+        await evaluate(`(async()=>{
+          const neighbor=await caches.open('neighbor-game')
+          await neighbor.put('/neighbor',new Response('still here'))
+          localStorage.setItem('neighbor-progress','42')
+          window.confirm=()=>{window.declined=true;return false}
+          document.querySelector('button[aria-label="Repair game files"]').click()
+        })()`)
+        for(let i=0;i<100&&!await evaluate('window.declined');i++)await wait(100)
+        assert.equal(await evaluate('window.declined'),true)
+        assert.equal(await evaluate("Object.values(localStorage).find(value=>value.includes('starter'))"),progress)
+        assert.equal(await evaluate("performance.getEntriesByType('navigation')[0]?.type"),'navigate')
+        await evaluate(`window.interrupt=true
+          document.querySelector('button[aria-label="Repair game files"]').click()`)
+        for(let i=0;i<100;i++){
+          if(await evaluate(`window.interrupted && !document.querySelector('button[aria-label="Repair game files"]')?.disabled`))break
+          await wait(100)
+        }
+        assert.equal(await evaluate('window.interrupted'),true)
+        assert.equal(await evaluate("performance.getEntriesByType('navigation')[0]?.type"),'navigate')
+        assert.equal(await evaluate("Object.values(localStorage).find(value=>value.includes('starter'))"),progress)
+        assert.equal(await evaluate("caches.open('neighbor-game').then(c=>c.match('/neighbor')).then(r=>r.text())"),'still here')
         await evaluate(`window.confirm=()=>true; document.querySelector('button[aria-label="Repair game files"]').click()`)
         for(let i=0;i<150;i++){
           await wait(100)
@@ -91,6 +100,10 @@ for(const policy of ['manual','checkpoint','hardcore']){
         assert.equal(await evaluate("performance.getEntriesByType('navigation')[0]?.type"),'reload')
       }else await send('Page.reload',{ignoreCache:true})
       await ready()
+      if(production){
+        assert.equal(await evaluate("localStorage.getItem('neighbor-progress')"),'42')
+        assert.equal(await evaluate("caches.open('neighbor-game').then(c=>c.match('/neighbor')).then(r=>r.text())"),'still here')
+      }
       if(policy==='checkpoint'&&!production){
         assert.equal(await evaluate("Object.values(localStorage).find(value=>value.includes('starter'))"),progress)
       }

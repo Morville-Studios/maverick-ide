@@ -10,7 +10,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.12.0'
-      - run: npm install --ignore-scripts
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm run verify:ide-journey
       - run: npm run verify:ide-wizard
@@ -19,3 +23,10 @@ jobs:
       - run: npm run verify:ide-menu
       - run: npm run test:pilots
       - run: npm run verify:room
+      - run: npm run verify:delivery
+      - run: npm run verify:mcp
+      - run: npm run verify:workspace
+      - run: npm run verify:player
+      - run: npm run verify:room-starter
+      - run: npm run verify:starters
+      - run: npm run test:studios

@@ -3,6 +3,11 @@ import { validateWizardOptions, renderWizardProject, writeWizardProject } from '
 import { openManagedProject } from './managed-project.mjs';
 
 const $ = id => document.getElementById(id);
+if(location.pathname==='/new-project.html'){
+  $('hub').hidden=false
+  $('path-field').hidden=false
+  $('destination').oninput=()=>{$('create').textContent=$('destination').value?'Create in selected folder':'Choose Empty Folder and Create'}
+}
 function syncStarter() {
   const room = $('template').value === 'room';
   $('character-controls').hidden = !room;
@@ -24,13 +29,21 @@ $('create').addEventListener('click', async () => {
   try {
     const room = $('template').value === 'room';
     const options = {
-      staticDetail:$('static-detail').checked, resolution:$('resolution').value, delivery:$('delivery').checked, deviceScore:$('device-score').checked,
+      characterStreaming:$('character-streaming').checked, staticDetail:$('static-detail').checked, resolution:$('resolution').value, delivery:$('delivery').checked, deviceScore:$('device-score').checked,
       requirements:$('requirements').value.trim()?JSON.parse($('requirements').value):undefined,
       portraits:room && $('portraits').value.trim()?JSON.parse($('portraits').value):{},
       savePolicy:room?'none':$('save-policy').value, actorCollisions:room && $('actor-collisions').checked,
       maxHigh:Number($('max-high').value),maxShadows:Number($('max-shadows').value),
       backend: $('room-options').hidden ? 'auto' : $('backend').value, profile: $('profile').value, projectName: $('project-name').value.trim(), projectId: $('project-id').value.trim(), width: Number($('width').value), height: Number($('height').value), template: $('template').value, inputPreset: $('input-preset').value, startupScene: $('startup-scene').disabled ? 'starter' : $('startup-scene').value, basePath: $('base-path').value.trim() };
     validateWizardOptions(options);
+    if(!$('path-field').hidden && $('destination').value){
+      const {request}=await import('./hub-client.js')
+      const result=await request('create',{root:$('destination').value,options})
+      $('next').hidden=false
+      $('folder-name').textContent=result.root
+      status('Created '+result.id+'. Install dependencies and open it from Recent projects.')
+      return
+    }
     // A network wait can consume the browser's transient user activation.
     if (!window.showDirectoryPicker) throw new Error('Local folder creation needs a supported browser on localhost or HTTPS. Try Edge or Chrome.');
     const directory = await window.showDirectoryPicker({ mode: 'readwrite' });

@@ -3,7 +3,7 @@ const fs=require('node:fs')
 const path=require('node:path')
 const {randomUUID}=require('node:crypto')
 
-async function roomRequest(root,input){
+async function roomRequest(root,input,options={}){
   const runtime=path.join(root,'tools','room-files.cjs')
   if(!fs.existsSync(runtime)){
     const legacy=path.join(root,'tools','editor','room-files.cjs')
@@ -32,11 +32,18 @@ async function roomRequest(root,input){
   const room=input.kind==='save'?input.room:JSON.parse(source)
   await checkRoom(root,room)
   if(input.kind==='check')return {revision}
-  const data=JSON.stringify(room,null,2)+'\n'
+  const data=options.restore??JSON.stringify(room,null,2)+'\n'
+  if(options.restore&&JSON.stringify(JSON.parse(data))!==JSON.stringify(room))throw Error('Invalid Room inverse.')
+  if(options.preview)return {revision,digest:digest(data)}
   fs.mkdirSync(path.dirname(file),{recursive:true})
   const tmp=file+'.'+randomUUID()+'.tmp'
   fs.writeFileSync(tmp,data,{flag:'wx'})
-  try{fs.renameSync(tmp,file)}finally{fs.rmSync(tmp,{force:true})}
+  try{
+    await options.beforeWrite?.()
+    const target=roomPath(root)
+    if(target!==file||(fs.existsSync(file)?digest(fs.readFileSync(file)):null)!==revision)throw Error('Room changed during validation.')
+    fs.renameSync(tmp,file)
+  }finally{fs.rmSync(tmp,{force:true})}
   return {revision:digest(data)}
 }
 

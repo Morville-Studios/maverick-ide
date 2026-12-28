@@ -1,5 +1,18 @@
 # Maverick IDE
 
+## Mandatory technology due diligence before recommendations
+
+All agents, including architects, planners, implementers and reviewers, must research and compare technology choices before recommending, approving, designing or implementing a new capability, dependency, upgrade, replacement or workaround. Do not treat the first package, familiar implementation, registry result or historical recommendation as the answer.
+
+1. Inspect the actual installed versions, lockfiles, public APIs, existing project capabilities, upstream dependencies and product ownership first. Establish whether the requirement is already solved by the project, its supported dependencies, an upstream fix or an established implementation. Do not rebuild a solved problem.
+2. Consult current primary maintainer sources: official documentation, package registry, repository releases/changelog, migration guides, lifecycle/support status, security advisories and relevant issue reports. Confirm the current supported stable release LINE and actual package names, including renamed, split, deprecated or successor packages. A registry's latest tag is only latest for that package; it is not proof that no newer architecture exists.
+3. Compare serious alternatives: reuse existing functionality; upgrade or adopt an upstream-supported dependency; use another maintained technology; or implement in-house. Evaluate each against the actual requirements, quality/correctness, security, maintenance cost, licensing, runtime/platform and consumer compatibility, measured performance, packaging and migration/rollback cost. Prefer proven solutions and current supported stable versions for new integrations, not novelty or version numbers alone. Existing pins must not be upgraded automatically. If proposing an older line, explain the concrete verified blocker and the conditions for reconsidering it.
+4. For a suspected dependency limitation, check whether upstream already fixed it or provides a supported path before starting custom patches. Reproduce the issue against the installed version and, where authorized, a bounded candidate version; compare like-for-like. Preserve shared product boundaries and avoid consumer-side forks or duplicate engine fixes. Do not claim superiority, compatibility or security without evidence; distinguish documentation, observed tests and unknowns.
+5. Before seeking owner approval, record the dated evidence (official source links, exact package and versions, installed baseline, alternatives considered, specific trade-offs, recommendation and bounded verification/rollback plan) in the relevant task, ADR or research record. If primary evidence cannot be obtained, explicitly say what is unverified and do not present a speculative recommendation as a completed review. Reviewers must flag missing due diligence as a blocking decision-quality issue. After authorized implementation, measure against the unchanged baseline, test actual consumers, preserve successful behavior and document the verdict.
+
+This is a mandatory decision gate, not permission to install, upgrade, rewrite, change scope, publish or consume paid services without the existing owner approvals. Apply the research before recommending work, not after implementation has already consumed time.
+
+
 Maintain the existing human-facing Studios, checked editing, inspector, preview, debugger and export service here. Work on disposable fixtures for tests. Only open projects the user trusts. Preserve project schemas, revision checks, undo and safe writes. Load runtime contracts and engine capabilities from the game project and the installed @morvillestudios/maverick package. Never import a sibling checkout, copy runtime sources, add a parallel solver or make a game require the editor.
 
 Maverick owns generic physics, rendering, navigation and playback. Avatarium creates characters, garments and animation. Cinemo directs, edits and produces films. Send missing reusable runtime capabilities to Maverick with a minimal fixture. See README.md before changing the wizard or running integrations.
@@ -8,6 +21,37 @@ For engine changes read docs/MAVERICK-1.1.md, the historical docs/MAVERICK-1.md 
 
 Check the installed 1.1 HANDOFF-110 and ADOPTION-110 guides. Keep player saves separate from editor persistence. Device Score measures hardware only. Require measured profile evidence and leave automatic game benchmarking and requirements generation to Maverick. Verify optional services with npm run verify:player and all starters with npm run verify:starters.
 
+
+## Authorized local references
+
+In the owner's development workspace, the owner permits read-only inspection of the related project folders and their relevant project chats, including retrieval of models, samples and demos for private IDE verification. Check these locations before reporting a missing asset. Resolve them relative to this checkout's parent. This permission is specific to the owner's workspace and does not extend to other installations.
+
+| Folder | Reference material |
+| --- | --- |
+| `modeler` | Avatarium application, character authoring, rig and export contracts |
+| `avatarium_samples` and `avatarium tests` | Archived character builds, recipes, takes, model diagnostics and inventory digests |
+| `cinemo` and `Cinemo_samples` | Cinemo application, directing and film handoff examples, rendered projects and studies |
+| `maverick` | Engine guides, demos and sample assets, including the town device tiers |
+
+Use disposable copies, verify supplied digests and record the sample revision. Keep private outputs and chat text out of tracked files. Read access and local testing do not confer publication rights or creative signoff. Never write to a sibling, import its implementation or make a build or CI job depend on these paths. Use the game's installed public engine package.
+
+## Mandatory blocker triage and persistent execution
+
+**Execution authority within an explicitly approved goal.** The owner expects the agent to exercise professional judgment rather than request approval for every routine decision. An authorized goal includes the necessary in-scope research, reversible implementation, correction, testing, locally measurable efficiency improvements that preserve quality and compatibility, documentation and independent verification. Use necessary in-session verification agents when available within the existing allotted usage and authorized scope; no repeated owner confirmation is needed merely to perform a required verification step. Choose the lowest-cost sufficient method but never omit required quality checks solely for convenience. Give informational progress reports, not permission questions for ordinary work. Preserve approval gates for new spending or credits, separate paid tasks, scope expansion, major dependency/architecture changes, breaking compatibility, irreversible actions, external communications, commits/pushes and publication where required. A goal is not an unlimited financial authorization or permission to resume a paused goal. If a real approval gate arises, park only that affected item and continue independent work.
+
+
+Treat a goal as a portfolio of tasks and dependencies, not a single all-or-nothing approval. An open question, failed test or acceptance check blocks only the specific work that actually depends on it. All agents must apply this workflow throughout an authorized goal:
+
+1. Verify before escalating. Read the relevant task record, prior decisions, permitted external assets, installed packages and public APIs. Reproduce the alleged missing capability or failure when feasible. Never describe an uninspected asset, untested API, assumption or unknown as unavailable. A specific permission denial is not authorization to bypass it; identify precisely what cannot be accessed.
+2. Classify each issue as self-resolvable, nonblocking, a task-specific blocker, or a verified whole-goal blocker. Record the evidence, affected task IDs, exact missing input or decision, owner, safe fallback and work that can continue. Distinguish implementation, technical verification, independent review and owner/creative acceptance; missing final acceptance does not block preparing the implementation or other independent checks.
+3. Resolve self-answerable questions independently from authoritative sources. Park nonblocking questions in the task tracker and continue immediately with all independent, reversible work within the approved scope. Where useful, prepare disposable fixtures or conditional alternatives, label limitations honestly, and preserve the acceptance gates. Do not repeat a question already answered or demand authorization already granted.
+4. Keep a pending-decision list and revisit parked work at meaningful checkpoints or when the missing input arrives. Ask focused, batched questions only when the answers materially affect a decision. An approval request may be needed for a restricted action; do not perform it without approval, but continue the unrelated authorized work instead of ending the run. Never weaken or mark an unmet criterion complete.
+5. A whole-goal stop is permitted only for explicit owner pause/cancellation, a demonstrated resource/platform/usage blocker, a safety or scope boundary affecting every remaining feasible action, verified completion, or after checking and exhausting all independent authorized work. Before reporting "blocked", enumerate the remaining items, show evidence why each cannot proceed, and state the smallest genuine decision or prerequisite needed to resume. Otherwise continue rather than return a final status. Reviewers must reject unsupported blockers and premature goal termination.
+
+Preserve scope, dependency order for genuinely dependent tasks, accepted quality gates, user data and approval requirements. This rule authorizes neither additional expenditure, dependency changes, publication, new goal scope nor work that the owner explicitly paused.
+
 ## Dependency update assessment
+
+Before recommending a new dependency, an upgrade or an exact pin, verify the maintainer's current stable release line, package names, migration guide and support policy against the package registry. Check for renamed or split packages and successors. A registry tag only describes the queried package. Cite the sources and review date in the recommendation. Compare runtime and client compatibility, security, maintenance and migration cost before asking for approval. For new integrations, recommend the current supported stable line by default. If recommending an older line, identify the concrete blocker, provide evidence and explain when to revisit it. Distinguish documented compatibility from tests actually run. If a check is unavailable, disclose that before requesting a decision.
 
 For every dependency update, include a brief verdict in the final response and any upgrade report. Say how the new version did compared with the previous pin and whether you recommend keeping it. Cite relevant tests, benefits, regressions and unverified areas. For Maverick, cover existing project compatibility, independent starter builds and playback, and changes in largest chunk, total JS and gzip size. Distinguish functional results from measured runtime performance. Flag missing baselines or measurements explicitly.

@@ -1,3 +1,4 @@
+import {portraitMapsSource} from './portrait-maps-template.mjs'
 import { gameBuildConfig } from './game-build-template.mjs';
 import { roomPlayer } from './room-player-template.mjs';
 import { playerOptions, deliveryPlugin, scenerySource } from './player-options-template.mjs';
@@ -23,11 +24,11 @@ function safeRelative(relative) {
 }
 
 export function validateWizardOptions(options) {
-  const { staticDetail=false, portraits={}, resolution='high', savePolicy='none', deviceScore=false, delivery=false, requirements, actorCollisions=false, maxHigh=2, maxShadows=4 } = options ?? {};
+  const { characterStreaming=false, staticDetail=false, portraits={}, resolution='high', savePolicy='none', deviceScore=false, delivery=false, requirements, actorCollisions=false, maxHigh=2, maxShadows=4 } = options ?? {};
   const { backend = 'auto', profile = 'balanced', projectName, projectId, width, height, template = 'starter', renderer = 'three', inputPreset = 'keyboard', startupScene = 'starter', basePath = './' } = options ?? {};
   if (!['low','medium','high'].includes(resolution)) fail('Choose a resolution.');
   if (!['none','manual','checkpoint','hardcore'].includes(savePolicy) || template==='room' && savePolicy!=='none') fail('Scene saves require a 2D project.');
-  if (![deviceScore,delivery,actorCollisions,staticDetail].every(v=>typeof v==='boolean')) fail('Invalid player option.');
+  if (![deviceScore,delivery,actorCollisions,characterStreaming,staticDetail].every(v=>typeof v==='boolean')) fail('Invalid player option.');
   if (![maxHigh,maxShadows].every(v=>Number.isInteger(v)&&v>=0&&v<=128)) fail('Use character limits from 0 to 128.');
   if (!portraits || typeof portraits!=='object' || Array.isArray(portraits)) fail('Portraits must be keyed by actor ID.');
   for (const [id,portrait] of Object.entries(portraits)) {
@@ -53,7 +54,7 @@ export function validateWizardOptions(options) {
   if (!['keyboard', 'keyboard-gamepad', 'all'].includes(inputPreset)) fail('Unsupported input preset.');
   if (!/^(?:\.\/|\/(?:[a-zA-Z0-9._~-]+\/)*)$/.test(basePath) ||
       basePath.startsWith('/') && basePath.split('/').some(part => part === '.' || part === '..')) fail('Build base path must be ./, /, or an absolute URL path ending in /.');
-  return { staticDetail, portraits, resolution, savePolicy, deviceScore, delivery, requirements, actorCollisions, maxHigh, maxShadows, backend, profile, projectName, projectId, width, height, template, renderer, inputPreset, startupScene, basePath };
+  return { characterStreaming, staticDetail, portraits, resolution, savePolicy, deviceScore, delivery, requirements, actorCollisions, maxHigh, maxShadows, backend, profile, projectName, projectId, width, height, template, renderer, inputPreset, startupScene, basePath };
 }
 
 /** Render the generated CLI scaffold for browser folder creation. */
@@ -77,6 +78,12 @@ export function renderWizardProject(manifest, options) {
       if (!safeRelative(entry?.path) || entries.has(entry.path) && variant.deletes.includes(entry.path)) fail(`Invalid wizard preset write: ${String(entry?.path)}`);
       entries.set(entry.path, entry);
     }
+  }
+  entries.set('tools/portrait-maps.js',{path:'tools/portrait-maps.js',text:portraitMapsSource})
+  entries.set('tools/room-portraits.json',{path:'tools/room-portraits.json',text:json({version:1,actors:{}})})
+  if (config.characterStreaming) {
+    const path='tools/room-streams.json'
+    entries.set(path,{path,text:json({version:1,actors:{}})})
   }
   if (config.staticDetail) {
     const worker = "import {installStaticDetailWorker3D} from '@morvillestudios/maverick/production'\ninstallStaticDetailWorker3D()\n";
@@ -105,6 +112,20 @@ export function renderWizardProject(manifest, options) {
     } else if (relative === 'vite.config.cjs') {
       content = gameBuildConfig(content);
       if (config.delivery) content = deliveryPlugin(projectId) + content.replace('[gameChunks,', '[gameChunks, startupManifest,');
+    } else if (config.characterStreaming && relative === 'tools/room-files.cjs') {
+      content=requireReplacement(content,'for(const {sha256} of room.assets){',`const models=new Map(room.assets.map(asset=>[asset.sha256,asset]))
+      const bindings=JSON.parse(fs.readFileSync(location(root,'tools','room-streams.json')))
+      const {deviceCharacter3D}=await import('@morvillestudios/maverick/production')
+      for(const [id,binding] of Object.entries(bindings.actors)){
+        if(!room.actors.some(a=>a.id===id&&a.asset===binding.asset))throw Error('Review stale character binding '+id)
+        const pack=deviceCharacter3D(binding.build,binding.project,binding.revision,binding.member)
+        for(const entry of pack.costs){
+          const data=fs.readFileSync(model(root,entry.sha256))
+          if(data.length!==entry.bytes||digest(data)!==entry.sha256)throw Error('Changed tier '+entry.file)
+          models.set(entry.sha256,entry)
+        }
+      }
+      for(const {sha256} of models.values()){`,relative)
     } else if (relative === 'tools/room-entry.js') {
       content = roomPlayer(projectId,profile,backend,config,player);
     } else if (relative === 'src/main.ts') {
@@ -169,6 +190,7 @@ ${config.savePolicy==='checkpoint'?'    this.checkpoint = player.checkpoint;':''
     if (relative === 'AGENTS.md' || relative === 'README.md') {
       content += '\n## Room startup\n\nWhen public/room.json exists, tools/room-entry.js takes over from src/main.ts. Edit the room in Room Studio and actor input in src/game/RoomBehavior.ts. WASD moves a player actor. Press R to recover graphics. Use the Graphics menu to select Auto, WebGPU or WebGL2. Cinematic shading and emitters require WebGL2.\n';
       content += '\n## Maverick 1.1.0 player services\n\nInspect the installed declarations and docs/HANDOFF-110.md in the npm package. Use GameAssetDelivery for verified startup content and repair. Deploy version.json last. Device Score is an opt-in hardware test. Measure requirements manually. Automatic game benchmarking is future work. When present, src/game/PlayerOptions.ts owns player services. Scene saves restart a scene. Extend their validation, snapshots and migrations for game-specific progress. Never use player saves for editor data. For Room use CharacterQuality3D, CharacterPreparation3D and authored portrait maps. Prefer deviceCharacter3D and chooseCharacter3D for verified device packs. Use StaticDetailCache3D only in a worker for eligible untextured props. Keep the original asset.\n';
+      if (config.characterStreaming) content += '\nUse Room Studio to preview approved tiers and bind streams to saved actors. Keep the original model for fallback and review costs including the fallback.\n';
       if (config.staticDetail) content += '\nUse prepareScenery from src/game/Scenery.ts on eligible meshes. Batch only immutable cells and dispose batches before editing. Allow module workers under your hosting policy.\n';
       if (template === 'room') content = content.replace(/## First experiment[^]*?Try \[the playable/, '## First experiment\n\nOpen public/room.json and change the beacon spin. Reload to check the result.\n\nTry [the playable');
     }

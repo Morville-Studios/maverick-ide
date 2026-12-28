@@ -15,20 +15,27 @@ function crc32(bytes) {
 }
 
 /** Packages only the checked Vite output as a portable ZIP with relative paths. */
-function webExportZip(root) {
+function webExportZip(root, checkReleaseFile, snapshot) {
   const dist = path.join(root, 'dist');
+  if (fs.lstatSync(dist).isSymbolicLink()) throw new Error('Export directory cannot be a link.');
   if (!fs.statSync(path.join(dist, 'index.html')).isFile()) throw new Error('Build output is missing dist/index.html.');
   const entries = [];
   function walk(directory, prefix = '') {
     for (const entry of fs.readdirSync(directory, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
       if (entry.isSymbolicLink()) throw new Error('Build output contains a symbolic link.');
       const name = prefix ? `${prefix}/${entry.name}` : entry.name;
+      checkReleaseFile(name, () => '');
       if (entry.isDirectory()) walk(path.join(directory, entry.name), name);
-      else if (entry.isFile()) entries.push({ name, bytes: fs.readFileSync(path.join(directory, entry.name)) });
+      else if (entry.isFile()) {
+        const bytes = fs.readFileSync(path.join(directory, entry.name));
+        checkReleaseFile(name, () => bytes.toString());
+        entries.push({ name, bytes });
+      }
     }
   }
   walk(dist);
   if (entries.length > 65535 || entries.reduce((size, entry) => size + entry.bytes.length, 0) > MAX_BYTES) throw new Error('Web export exceeds the 256 MiB ZIP limit.');
+  if (snapshot) for (const entry of entries) snapshot.set(entry.name, entry.bytes);
   const parts = [], directory = [];
   let offset = 0;
   for (const entry of entries) {

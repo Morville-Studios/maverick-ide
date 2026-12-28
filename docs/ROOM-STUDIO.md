@@ -12,6 +12,16 @@ Use the [engine generator](https://github.com/Morville-Studios/maverick/blob/mas
 6. **Save as startup** writes `public/room.json`. Keep the project’s `.maverick-room/models` directory with it. Only referenced GLBs are emitted under `models/` in the web build. Concurrent disk edits require a reopen. Reload the game page to see changes. Move the room document out of public to restore the original TypeScript startup.
 7. **Export web** runs project checks and builds a ZIP. Serve the extracted site via HTTPS or localhost so browser hashing is available. Use a WebGL2 browser.
 
+## Stream a character pack
+
+Select **Enable Room character streaming** in a new game, or pass `--character-streaming true` to the scaffold. The option adds a game-owned `tools/room-streams.json` and includes stream support in the Room entry. Existing projects retain their pins and startup code.
+
+1. Save a Room with an imported actor. Keep a fixed fallback model with the required clips. Select the actor and expand **Device model budget**.
+2. Enter the trusted project, revision and member from an approved device pack. Set the target device and budgets. An unknown device uses the engine's conservative choice. The device field identifies the intended target. It does not benchmark a machine.
+3. Choose **Preview tier files** and select manifest.json with every GLB for that member. Change **Test distance** in metres to preview the engine's choices. Inspect active bytes, animation and lighting. End preview to release the lease.
+4. With permission for every tier, use **Bind preview to game** while previewing. Review the actor and pack IDs. This writes a revision-checked binding and stores content-addressed models. The game uses its own selected graphics profile and camera distance. The fixed actor stays resident as fallback, so measure its memory in addition to the streamed tier. Streamed assets use their own materials.
+5. To revert, use **Remove selected binding**. After removing or replacing an actor, save the Room and use **Review stale bindings** before export. Removing a binding preserves model files. A build checks referenced hashes and includes each distinct tier file once. Test the exported game on the intended devices.
+
 ## Add an effect
 
 Select **Camera & light → Add particle effect**. Use the [particle editor](https://github.com/Morville-Studios/maverick/blob/master/docs/WORLD-EFFECTS.md) to choose a preset, adjust its motion, then press Play or Step. Anime cameras also offer rim light color, strength and sunlight shadow controls.

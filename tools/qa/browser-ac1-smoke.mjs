@@ -16,7 +16,7 @@ await studioCheck('nested',async ({origin,socket})=>{
   function send(method, params = {}) { return new Promise(resolve => { const id = ++serial; pending.set(id, resolve); socket.send(JSON.stringify({ id, method, params })); }); }
   async function evaluate(expression) {
     const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-    if (result.result?.exceptionDetails) throw new Error(result.result.exceptionDetails.text);
+    if (result.result?.exceptionDetails) throw new Error(result.result.exceptionDetails.exception?.description ?? result.result.exceptionDetails.text);
     return result.result?.result?.value;
   }
   async function screenshot(file) {
@@ -45,7 +45,11 @@ await studioCheck('nested',async ({origin,socket})=>{
     document.getElementById('create').click();
     return { title: document.title, folder: name, nativePickerAvailable, hasCreate: Boolean(document.getElementById('create')) };
   })()`);
-  await new Promise(resolve => setTimeout(resolve, 1800));
+  const deadline=Date.now()+30000
+  while(Date.now()<deadline && await evaluate("document.getElementById('create').disabled"))
+    await new Promise(resolve=>setTimeout(resolve,100))
+  if(await evaluate("document.getElementById('next').hidden"))
+    throw Error('Wizard did not finish: '+await evaluate("document.getElementById('status').textContent"))
   const wizard = await evaluate(`(async () => {
     const folder = window.__wizardTestFolder;
     const tools = await folder.getDirectoryHandle('tools');

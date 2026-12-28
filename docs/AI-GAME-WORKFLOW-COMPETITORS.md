@@ -29,3 +29,20 @@ Maverick IDE should implement the adaptable workflow: idea/constraints and plann
 4. Measure a clean creator journey in the actual project, not a promotional video; enumerate implemented/partial/missing and artist/creator acceptance separately (R1–R2). Use the [roadmap](ROADMAP.md), not an additional 10-item or competitor denominator.
 
 The creator owns the resulting ordinary TypeScript/JSON game and assets. Public engine remains lightweight; Avatarium owns editable character assets; Cinemo owns film creation and optional production outputs. Rival tools are inspiration and evidence, not permission to recreate proprietary systems, install paid services, change game engines, or expand the product boundary.
+
+## R2 evidence review for 0.17.0
+
+Each link identifies a vendor workflow reviewed for relevance. The middle column reports local evidence only. No vendor performance test was run. See [workspace verification](WORKSPACE-017.md) and the [SDLC audit](audits/SDLC.md).
+
+| Primary documentation | Local proof | Remaining gate or boundary |
+|---|---|---|
+| [PlayCanvas editor MCP](https://developer.playcanvas.com/user-manual/editor/mcp-server/) | A5 · SDK client discovery, project reads and checked edits | Broader editor operations |
+| [Phaser Editor MCP](https://www.phaser.io/oss/docs/phaser-editor/ai/mcp-server) | A4/A5 · Indexed resources and typed game changes | Context attachments and agent-led iteration |
+| [GDevelop agent MCP](https://wiki.gdevelop.io/gdevelop5/interface/ai/mcp/) | A1/A5 · Local stages, inspector and review | Creating a game from an agent |
+| [Unreal MCP](https://dev.epicgames.com/documentation/unreal-engine/unreal-mcp-in-unreal-editor) | A5 · Bounded jobs and cancellation | Host-specific automation remains outside the IDE |
+| [Unity Ask, Plan and Agent](https://unity.com/blog/unity-ai-assistant-ask-plan-agent-mode-explained) | A1 · Read, preview, explicit approval and local history | Owner acceptance of a complete game plan |
+| [Roblox Studio MCP](https://create.roblox.com/docs/studio/mcp) | A5 · Stdio with scoped clients and hub revocation | Cloud publishing outside scope |
+| [Godot debugging tools](https://docs.godotengine.org/en/stable/tutorials/scripting/debug/overview_of_debugging_tools.html) | D1–D3 · Seeded steps, states and replay | Interactive pilot debugging across gameplay systems |
+| [Construct Inspect](https://www.construct.net/en/make-games/manuals/construct-3/interface/debugger/inspect-tab) | D2 · Field bounds, entity state and scenario controls | General watch expressions outside current scope |
+| [Rosebud game creation](https://rosebud.ai/ai-game-creator) | A1/A2 · Brief and editable independent starter | End-to-end owner review of a playable brief |
+| [Replit Agent](https://docs.replit.com/features/agent/overview) | A4/A6 · Review, inverse edits and bounded retries | Hosted agent deployment outside scope |

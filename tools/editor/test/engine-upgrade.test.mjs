@@ -106,10 +106,16 @@ test('1.1 services are optional, validate requirements and stay scoped to the ga
   const original=render({})
   const file='src/game/PlayerOptions.ts'
   assert.equal(original[file],undefined)
+  assert.equal(original['tools/room-streams.json'],undefined)
+  assert.doesNotMatch(original['tools/room-entry.js'],/CharacterStream3D/)
+  const streaming=render({characterStreaming:true})
+  assert.deepEqual(JSON.parse(streaming['tools/room-streams.json']),{version:1,actors:{}})
+  assert.match(streaming['tools/room-entry.js'],/new CharacterStream3D/)
+  assert.throws(()=>render({characterStreaming:1}),/Invalid player option/)
   assert.doesNotMatch(original['vite.config.cjs'],/startupManifest/)
   const requirements={version:1,profiles:[{profile:{mode:'pc',backend:'webgl2',width:1920,height:1080,hz:60},minimum:{cpu:'D',graphics:'D',memory:'E'}}]}
   const services=render({savePolicy:'manual',deviceScore:true,requirements,delivery:true,resolution:'low',staticDetail:true})
-  assert.match(services[file],/new SaveManager\('island', 1\)/)
+  assert.match(services[file],/new SaveManager\('island', 3\)/)
   assert.match(services[file],/manual: 3/)
   assert.match(services[file],/validateDeviceRequirements\(\{"version":1/)
   assert.match(services[file],/0\.65/)

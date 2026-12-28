@@ -4,7 +4,7 @@
 :root{font-family:system-ui,sans-serif;color:#e2e8f0;background:#070b12}*{box-sizing:border-box}body{margin:0}header{padding:14px 20px;background:#0e1420;border-bottom:1px solid #334155}a{color:#67e8f9}main{max-width:720px;margin:36px auto;padding:0 20px}h1{font-size:1.6rem}[hidden]{display:none!important}label{display:block;margin:16px 0}input,select{display:block;width:100%;margin-top:6px;padding:10px;border:1px solid #475569;border-radius:6px;background:#172033;color:#e2e8f0;font:inherit}button{padding:12px 18px;border:0;border-radius:6px;background:#0891b2;color:white;font:inherit;font-weight:700;cursor:pointer}button:disabled{opacity:.6}code,pre{background:#172033;border-radius:4px}pre{padding:14px;overflow:auto}#status{min-height:2em;color:#a5f3fc}#status.error{color:#fca5a5}small{color:#94a3b8}
 textarea{display:block;width:100%;background:#172033;color:inherit;padding:8px}input[type=checkbox]{display:inline;width:auto}summary{cursor:pointer;color:#67e8f9}</style></head><body>
 <header hidden><a href="./index.html">← Maverick Editor</a></header>
-<main><h1>New Maverick Project</h1>
+<main><a id="hub" href="./projects.html" hidden>← Project hub</a><h1>New Maverick Project</h1>
 <p>Create a browser game in an <strong>empty local folder</strong>. Maverick asks your browser for folder access and writes a standalone TypeScript game. Existing files are never replaced.</p>
 <label>Project folder name<input id="project-name" value="my-maverick-game" pattern="[a-z][a-z0-9-]*" required></label>
 <label>Stable project ID<input id="project-id" value="my-maverick-game" pattern="[a-z][a-z0-9-]*" required></label>
@@ -16,7 +16,8 @@ textarea{display:block;width:100%;background:#172033;color:inherit;padding:8px}i
 <small>Start with Performance on slower devices. Try <a href="https://maverick.morvillestudios.com/examples.html" target="_blank" rel="noopener">Lantern Lake</a> for mixed 2D and 3D effects.</small>
 <label title="Independent of logical dimensions and graphics quality. Saved player preferences take precedence.">Initial resolution<select id="resolution"><option value="high">High · 100%</option><option value="medium">Medium · 80%</option><option value="low">Low · 65%</option></select></label>
 <details><summary>Player services · Maverick 1.1</summary>
-<label title="Saves restart the current scene. Extend PlayerOptions.ts for inventory and world state. Room simulations need a game-specific snapshot.">Scene saves (2D)<select id="save-policy"><option value="none">No menu</option><option value="manual">Three manual slots</option><option value="checkpoint">Checkpoint at scene entry</option><option value="hardcore">Hardcore · no saves or loads</option></select></label>
+<label title="Saves restore scene entry and game-owned score and item IDs. Update progressFor(game) in PlayerOptions.ts. Room simulations need a game-specific snapshot.">Scene saves (2D)<select id="save-policy"><option value="none">No menu</option><option value="manual">Three manual slots</option><option value="checkpoint">Checkpoint at scene entry</option><option value="hardcore">Hardcore · no saves or loads</option></select></label>
+<label title="Use character packs bound in Room Studio. Keeps the fixed model as a fallback."><input type="checkbox" id="character-streaming"> Enable Room character streaming</label>
 <label title="Generate Scenery.ts and a dedicated detail worker. Use only on eligible untextured static meshes."><input type="checkbox" id="static-detail"> Include static scenery batching and worker helpers</label>
 <label><input type="checkbox" id="delivery"> Verify startup files and offer repair in production</label>
 <label><input type="checkbox" id="device-score"> Player-initiated PC Device Score</label>
@@ -33,6 +34,7 @@ textarea{display:block;width:100%;background:#172033;color:inherit;padding:8px}i
 <label>Build base path<input id="base-path" value="./" placeholder="./ or /games/my-game/" spellcheck="false"><small>Use ./ for portable files, / for a domain root, or /games/my-game/ for a hosted subpath.</small></label>
 <label>Logical width<input id="width" type="number" min="64" max="4096" step="1" value="640"></label>
 <label>Logical height<input id="height" type="number" min="64" max="4096" step="1" value="360"></label>
+<label hidden id="path-field">Absolute path of an empty game folder<input id="destination" spellcheck="false"><small>Use the hub to remember this location. Leave blank to use the browser picker, which hides absolute paths.</small></label>
 <button id="create">Choose Empty Folder and Create</button><p id="status" role="status"></p>
 <section id="next" hidden><h2>Next steps in <span id="folder-name"></span></h2><pre>npm install
 npm run check:project

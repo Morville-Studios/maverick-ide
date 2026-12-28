@@ -1,3 +1,5 @@
+import {shareSimulation} from './room-sharing.js'
+import {roomPortraits} from './room-portraits.mjs'
 import {inspectRoute,navigationAvailable} from './room-navigation.mjs'
 import * as engine from '@morvillestudios/maverick/production'
 import {mountViewport} from '@morvillestudios/maverick/render3d'
@@ -121,7 +123,8 @@ async function post(data,path='room'){
   return path==='export'?r.blob():r.json()
 }
 function lock(){
-  for(const id of ['undo','redo','files','group','box','sphere','open','export','save'])$(id).disabled=busy||running
+  updateLookControls()
+  for(const id of ['undo','redo','files','replace-model','stream-files','stream-distance','stream-bind','stream-clear','stream-prune','group','box','sphere','open','export','save'])$(id).disabled=busy||running
   $('undo').disabled||=!history.length
   $('redo').disabled||=!future.length
   $('avoid').disabled=busy||running||!room?.landscape?.length
@@ -132,15 +135,23 @@ function lock(){
 async function action(fn){
   if(busy)return
   busy=true;lock()
-  try{await fn()}catch(e){status(e.message,true)}finally{busy=false;lock()}
+  try{await fn()}catch(e){status(e.message,true)}finally{portraits.collect();busy=false;lock()}
 }
-const portraitPreview = new Map()
-const validateLook = Reflect.get(engine,'validatePortrait3D')
+const portraits=roomPortraits({$,engine,loaded,post,action,draw,state:{
+  get selected(){return selected},get revision(){return revision},get room(){return room},get dirty(){return dirty},
+  get busy(){return busy},get running(){return running},get simulation(){return simulation}
+}})
+const {updateLookControls,saveLooks,portraitFrame}=portraits
 const devicePack = Reflect.get(engine,'deviceCharacter3D')
 const chooseTier = Reflect.get(engine,'chooseCharacter3D')
 if(devicePack && chooseTier) {
   $('tier').add(new Option('Device budget','device'))
   $('device-import').hidden=false
+}
+function demand(){
+  return {preference:$('pack-preference').value,device:$('pack-device').value.trim()||undefined,
+    visible:$('pack-count').valueAsNumber,triangles:$('pack-triangles').valueAsNumber,
+    transferBytes:$('pack-transfer').valueAsNumber*1048576,residentBytes:$('pack-memory').valueAsNumber*1048576}
 }
 function modelEntries(build,files) {
   if($('tier').value!=='device') return build
@@ -148,50 +159,127 @@ function modelEntries(build,files) {
     : files.filter(f=>/\.glb$/i.test(f.name)).map(f=>({file:f.name,id:f.name.slice(0,-4)}))
   if(!build)throw Error('Select manifest.json and the exported GLBs together.')
   const pack=devicePack(build,$('pack-project').value,$('pack-revision').value,$('pack-member').value)
-  const choice=chooseTier(pack,{preference:'auto',device:$('pack-device').value.trim()||undefined,
-    visible:$('pack-count').valueAsNumber,triangles:$('pack-triangles').valueAsNumber,
-    transferBytes:$('pack-transfer').valueAsNumber*1048576,residentBytes:$('pack-memory').valueAsNumber*1048576})
+  const choice=chooseTier(pack,demand())
   $('pack-result').textContent=[choice.entry?.lod,choice.reason].filter(Boolean).join(' · ')
   if(!choice.entry)throw Error(choice.reason)
+  $('pack-result').textContent+=' · '+choice.transferBytes+' transfer bytes · '+choice.overlapBytes+
+    ' resident bytes · '+choice.entry.triangles*$('pack-count').valueAsNumber+' visible triangles'
   return [choice.entry]
 }
-function portraitFrame() {
-  const frame=simulation.frame()
-  for(const actor of frame.actors||[]) {
-    const look=portraitPreview.get(actor.id)
-    if(look?.asset===actor.asset) actor.portrait=look.portrait
+const Stream=Reflect.get(engine,'CharacterStream3D'),Library=Reflect.get(engine,'CastLibrary3D')
+let preview,streamState
+function endPreview(){
+  if(!preview)return
+  preview.stream.dispose()
+  preview.library.dispose()
+  preview=undefined
+  $('stream-stop').disabled=true
+  $('stream-report').textContent=''
+}
+function showStreams(data){
+  streamState=data
+  $('stream-prune').hidden=$('stream-bind').hidden=$('stream-clear').hidden=!data?.supported
+  $('stream-bindings').textContent=data?.supported?'Bound actors: '+(Object.keys(data.document.actors).join(', ')||'none'):''
+}
+async function bindStream(clear){
+  if(dirty||!revision)throw Error('Save the Room first.')
+  const actors=structuredClone(streamState.document.actors)
+  if(clear==='stale'){
+    const stale=Object.keys(actors).filter(id=>!room.actors.some(a=>a.id===id&&a.asset===actors[id].asset))
+    if(!stale.length){status('All stream bindings match saved actors.');return}
+    if(!confirm('Remove bindings for missing or changed actors? '+stale.join(', ')))return
+    for(const id of stale)delete actors[id]
+    showStreams(await post({action:'save',roomRevision:revision,revision:streamState.revision,document:{version:1,actors}},'streams'))
+    return
   }
-  return frame
-}
-function showPortraits() {
-  $('portrait-json').value=JSON.stringify(Object.fromEntries([...portraitPreview].map(([id,x])=>[id,x.portrait])),null,2)
-  draw()
-}
-$('portrait-reset').onclick=()=>{portraitPreview.clear();$('portrait-note').textContent='';showPortraits()}
-$('portrait-preview').onclick=()=>{
   const actor=room.actors.find(a=>a.id===selected)
-  if(!actor)return
-  const name=$('portrait-material').value,role=$('portrait-role').value
-  const value=$('portrait-weight').valueAsNumber
-  const layer={color:parseInt($('portrait-tint').value.slice(1),16),strength:$('portrait-strength').valueAsNumber}
-  const surface={role,layers:[layer],[role==='eye'?'irisDepth':'moisture']:value}
-  const previous=portraitPreview.get(selected)
-  const portrait={version:1,materials:{...previous?.portrait.materials,[name]:surface}}
-  try {
-    const warnings=validateLook(portrait,loaded.get(actor.asset).materials)
-    $('portrait-note').textContent=warnings.join(' · ') || 'WebGL2 preview only'
-    portraitPreview.set(selected,{asset:actor.asset,portrait})
-    showPortraits()
-  }catch(error){
-    if(previous)portraitPreview.set(selected,previous)
-    else portraitPreview.delete(selected)
-    $('portrait-note').textContent=error.message
-    showPortraits()
+  if(!actor)throw Error('Select an actor.')
+  if(clear){
+    if(!Object.hasOwn(actors,actor.id))throw Error('No stream for that actor.')
+    if(!confirm('Remove the game stream for '+actor.id+'? The fixed model will remain.'))return
+    delete actors[actor.id]
+  }else{
+    if(preview?.stream.actorId!==actor.id)throw Error('Preview tiers on this actor first.')
+    const {pack,member,build,read}=preview
+    if(!confirm('Confirm rights for all '+pack.costs.length+' tiers and bind '+member+' to '+actor.id+'? This replaces any previous stream. Streamed models use their own materials.'))return
+    const budget=demand()
+    for(const entry of pack.costs){
+      const bytes=await read(entry.file,new AbortController().signal)
+      if(bytes.byteLength!==entry.bytes||await assetHash(bytes)!==entry.sha256)throw Error('Model mismatch '+entry.file)
+      await storeModel(bytes,entry.sha256)
+    }
+    actors[actor.id]={asset:actor.asset,member,project:build.projectId,revision:build.revision,demand:budget,
+      build:{format:build.format,formatVersion:build.formatVersion,projectId:build.projectId,revision:build.revision,
+        deviceProfile:pack.profile,entries:pack.costs,characters:[pack.manifest]}}
   }
+  showStreams(await post({action:'save',roomRevision:revision,revision:streamState.revision,document:{version:1,actors}},'streams'))
+}
+$('stream-prune').onclick=()=>action(()=>bindStream('stale'))
+$('stream-bind').onclick=()=>action(()=>bindStream(false))
+$('stream-clear').onclick=()=>action(()=>bindStream(true))
+function pose(id){
+  const actor=simulation.frame().actors?.find(a=>a.id===id)
+  if(!actor)throw Error('Select an actor before previewing tiers.')
+  const {asset,portrait,id:actorId,...transform}=actor
+  return transform
+}
+async function switchTier(){
+  if(!preview)return
+  const current=preview
+  const {pack,stream,member,library}=current
+  const projected=stream.detail(member,$('stream-distance').valueAsNumber,0.5)
+  const choice=chooseTier(pack,{...demand(),projected,current:stream.lod})
+  if(!choice.entry)throw Error(choice.reason)
+  const actor=await stream.switchTo(member,choice.entry.lod,()=>pose(stream.actorId))
+  if(current!==preview)return
+  current.asset=actor.asset
+  draw()
+  $('stream-report').textContent=stream.actorId+' · '+stream.lod+' · '+choice.reason+' · '+library.residency.activeBytes+' active bytes'
+}
+if(Stream&&Library&&devicePack&&chooseTier){
+  $('stream-controls').hidden=false
+  $('stream-files').onchange=e=>{
+    const files=[...e.target.files],id=selected
+    e.target.value=''
+    action(async()=>{
+      pose(id)
+      const json=files.find(f=>f.name==='manifest.json')
+      if(!json||json.size>2*1024*1024)throw Error('Choose a manifest.json up to 2 MiB and the tier GLBs.')
+      const build=JSON.parse(await json.text()),member=$('pack-member').value
+      const pack=devicePack(build,$('pack-project').value,$('pack-revision').value,member)
+      const read=async(name,signal)=>{
+        signal.throwIfAborted()
+        const matches=files.filter(f=>f.name===name)
+        if(matches.length!==1||matches[0].size>47*1024*1024)throw Error('Select one '+name+' up to 47 MiB.')
+        return matches[0].arrayBuffer()
+      }
+      endPreview()
+      const library=new Library(view,0)
+      try{
+        const stream=new Stream(library,pack.manifest,build,read,id)
+        preview={stream,library,member,pack,build,read}
+        $('stream-stop').disabled=false
+        await switchTier()
+      }catch(error){
+        if(preview?.library===library)endPreview()
+        else library.dispose()
+        draw()
+        throw error
+      }
+    })
+  }
+  $('stream-distance').onchange=()=>action(switchTier)
+  $('stream-stop').onclick=()=>{endPreview();draw()}
+  window.addEventListener('pagehide',e=>{if(!e.persisted)endPreview()})
 }
 function draw(){
   if(!simulation)return
-  const render=()=>display.draw(portraitFrame(),room.shading,room.particles,simulation.tick/60)
+  const frame=portraitFrame()
+  if(preview?.asset){
+    const actor=frame.actors?.find(a=>a.id===preview.stream.actorId)
+    if(actor){actor.asset=preview.asset;delete actor.portrait}
+  }
+  const render=()=>display.draw(frame,room.shading,room.particles,simulation.tick/60)
   const start=performance.now()
   const stats=profiler?profiler.measure(simulation.tick,render):render()
   const drawMs=profiler?.latest()?.submitMs??performance.now()-start
@@ -199,6 +287,7 @@ function draw(){
   $('metrics').textContent='Tick '+simulation.tick+' · '+stats.draws+' draws · '+stats.triangles+' triangles · '+drawMs.toFixed(2)+' ms draw call · '+room.actors.length+' actors'
 }
 function reset(){
+  endPreview()
   running=false;elapsed=0;last=undefined;keys.clear()
   $('play').textContent='Play'
   $('avoid-info').textContent=''
@@ -354,7 +443,8 @@ function inspect(){
   tree.replaceChildren();panel.replaceChildren()
   const node=room.nodes.find(n=>n.id===selected),actor=room.actors.find(a=>a.id===selected)
   const materials=actor && loaded.get(actor.asset)?.materials
-  $('portrait-panel').hidden=!(validateLook && materials?.length)
+  $('replace-label').hidden=!actor
+  $('portrait-panel').hidden=!(portraits.available && materials?.length)
   $('portrait-material').replaceChildren(...(materials||[]).map(name=>new Option(name,name)))
   if(!node&&!actor)selected=''
   const choose=(id,name)=>button(tree,name,()=>{selected=id;inspect()}).setAttribute('aria-current',String(id===selected))
@@ -446,9 +536,11 @@ function unique(name,data=room){
   return name+i
 }
 async function open(){
-  if(dirty&&!confirm('Discard unsaved room changes?'))return
+  if((dirty||portraits.dirty)&&!confirm('Discard unsaved room and material changes?'))return
   const data=await post({kind:'open'})
   validateRoom(data.room)
+  const commitPortraits=await portraits.stage(data)
+  const incomingStreams=Stream?await post({action:'read'},'streams'):null
   for(const asset of data.room.assets){
     if(asset.id!=='glb-'+asset.sha256)throw Error('Invalid model identity')
   }
@@ -466,7 +558,8 @@ async function open(){
     return response.arrayBuffer()
   })
   for(const id of loaded.keys())if(!incoming.has(id))view.unloadGLB(id)
-  portraitPreview.clear();$('portrait-json').value=''
+  commitPortraits()
+  showStreams(incomingStreams)
   loaded.clear()
   for(const [id,info] of incoming)loaded.set(id,info)
   room=data.room;revision=data.revision;dirty=false;history.length=future.length=0
@@ -474,14 +567,25 @@ async function open(){
 }
 async function save(){
   revision=(await post({kind:'save',room,revision})).revision
-  dirty=false;status('Saved · open the game to play')
+  dirty=false
+  await saveLooks()
+  status('Saved · open the game to play')
 }
-async function importModels(files){
+async function storeModel(bytes,hash){
+  const raw=new Uint8Array(bytes)
+  let binary=''
+  for(let i=0;i<raw.length;i+=32768)binary+=String.fromCharCode(...raw.subarray(i,i+32768))
+  await post({kind:'model',hash,base64:btoa(binary)})
+}
+async function importModels(files,replaceId){
   const json=files.find(f=>f.name==='manifest.json')
   const build=json&&JSON.parse(await json.text())
   const entries=modelEntries(build,files)
   if(!entries.length)throw Error('No models at the selected detail tier')
   const next=structuredClone(room),added=[]
+  const target=replaceId&&next.actors.find(a=>a.id===replaceId)
+  if(replaceId&&(!target||entries.length!==1))throw Error('Select one model for an existing actor.')
+  if(target&&!confirm('Replace '+target.id+' with '+entries[0].file+'? Confirm import rights. Existing portrait maps will not transfer.'))return
   try{
     for(const entry of entries){
       const file=files.find(f=>f.name===entry.file)
@@ -494,24 +598,34 @@ async function importModels(files){
       if(!loaded.has(asset)){
         const info=await view.loadGLB(asset,bytes)
         added.push(asset);loaded.set(asset,info)
-        const raw=new Uint8Array(bytes)
-        let binary=''
-        for(let i=0;i<raw.length;i+=32768)binary+=String.fromCharCode(...raw.subarray(i,i+32768))
-        await post({kind:'model',hash:sha256,base64:btoa(binary)})
+        await storeModel(bytes,sha256)
       }
       if(!next.assets.some(a=>a.id===asset))next.assets.push({id:asset,bytes:bytes.byteLength,sha256})
+      if(target){
+        for(const key of ['idle','walk','run','jump']){
+          if(target[key]&&!loaded.get(asset).clips.some(c=>c.name===target[key]))throw Error('Missing replacement clip '+target[key])
+        }
+        target.asset=asset
+        next.assets=next.assets.filter(a=>next.actors.some(actor=>actor.asset===a.id))
+        continue
+      }
       const id=unique(entry.id+'-',next)
       const clip=name=>loaded.get(asset).clips.find(c=>c.name.toLowerCase()===name)?.name
       next.actors.push({id,asset,position:[next.actors.length%2?2:-2,0,2],
         control:next.actors.length?'static':'player',idle:clip('idle'),walk:clip('walk'),run:clip('run'),jump:clip('jump')})
     }
-    commit(next,next.actors.at(-1).id)
+    commit(next,target?.id??next.actors.at(-1).id)
   }catch(error){for(const id of added){view.unloadGLB(id);loaded.delete(id)}throw error}
 }
 for(const shape of ['box','sphere','group'])$(shape).onclick=()=>{
   const next=structuredClone(room),id=unique(shape)
   next.nodes.push({id,shape,position:[-2,.5,0],color:0x87ddc4,castShadow:true})
   commit(next,id)
+}
+$('replace-model').onchange=e=>{
+  const files=[...e.target.files],id=selected
+  e.target.value=''
+  if(id&&files.length)action(()=>importModels(files,id))
 }
 $('files').onchange=e=>{const files=[...e.target.files];e.target.value='';action(()=>importModels(files))}
 $('open').onclick=()=>action(open)
@@ -531,6 +645,8 @@ for(const [id,from,to] of [['undo',history,future],['redo',future,history]])$(id
 $('play').onclick=()=>{running=!running;last=undefined;$('play').textContent=running?'Pause':'Play';lock()}
 $('step').onclick=()=>{if(running)$('play').click();simulation.step();draw()}
 $('stop').onclick=reset
+shareSimulation($,()=>({running,revision,tick:simulation?.tick,actors:room?.actors.length,nodes:room?.nodes.length,
+  refused:busy||dirty||portraits.dirty||!!preview||!simulation}))
 $('avoid').onchange=reset
 window.onkeydown=e=>{if(!e.target.matches('input,select'))keys.add(e.code)}
 window.onkeyup=e=>keys.delete(e.code)
@@ -558,5 +674,5 @@ function loop(now){
   raf=requestAnimationFrame(loop)
 }
 raf=requestAnimationFrame(loop)
-window.addEventListener('pagehide',e=>{if(!e.persisted){cancelAnimationFrame(raf);resize.disconnect();closeComparison();profiler?.dispose();display.dispose();view.dispose()}})
+window.addEventListener('pagehide',e=>{if(!e.persisted){cancelAnimationFrame(raf);resize.disconnect();closeComparison();portraits.dispose();profiler?.dispose();display.dispose();view.dispose()}})
 action(open)

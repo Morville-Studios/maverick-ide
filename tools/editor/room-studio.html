@@ -27,11 +27,13 @@ fieldset{min-width:0;margin:10px 0;padding:8px;border:1px solid #52717e}fieldset
 <header><a href="./index.html">← Editor</a><strong>Room Studio</strong>
 <button id="undo">Undo</button><button id="redo">Redo</button>
 <button id="play">Play</button><button id="step">Step</button><button id="stop">Stop</button>
+<button id="share-room" hidden aria-pressed="false" title="Let a hub-attached agent inspect counts and tick, play for up to ten seconds, pause, step or stop this saved simulation. No file edits.">Allow agent controls</button>
 <button id="open">Reopen</button><button id="save">Save as startup</button><button id="export">Export web</button></header>
 <main><aside id="outliner"><h2>Scene</h2>
 <div class="row"><button id="box">Box</button><button id="sphere">Sphere</button><button id="group">Group</button></div>
 <label class="file">Import GLB or cast <input hidden id="files" type="file" multiple accept=".glb,.json"></label>
 <small>Select a GLB or an Avatarium manifest and its GLBs.</small>
+<label class="file" id="replace-label" hidden title="Keep this actor’s ID, behavior, patrol route and clips. Review rights and rebind portrait maps for the new model.">Replace selected actor model <input hidden id="replace-model" type="file" multiple accept=".glb,.json"></label>
 <label>Detail tier<select id="tier"><option>gameplay</option><option>cinematic</option><option>crowd</option><option>rts</option></select></label>
 <details id="land"><summary>Landscape</summary>
 <small>Click a tile to paint it. Up is north (−Z). Heights in metres. Paint enables grid travel.</small>
@@ -63,17 +65,46 @@ fieldset{min-width:0;margin:10px 0;padding:8px;border:1px solid #52717e}fieldset
 <label>Cosmetic tint<input type="color" id="portrait-tint" value="#ce746e"></label>
 <label>Layer strength<input type="range" id="portrait-strength" min="0" max="1" step=".05" value=".2"></label>
 <button id="portrait-preview">Preview layer</button><button id="portrait-reset">Restore originals</button>
+<label>Texture channel<select id="look-channel"><option>mask</option><option>normal</option><option>coverage</option><option>flow</option><option>detail</option><option>poreNormal</option><option>wrinkleNormal</option></select></label>
+<label>Bind owned PNG to preview<input id="look-map" type="file" accept="image/png" disabled></label>
+<small>Preview a material first. Imported maps are stored by hash in public/portrait-maps. Save portraits to use the bindings in the game.</small>
+<button id="look-undo" disabled>Undo layer</button><button id="look-redo" disabled>Redo layer</button>
+<button id="look-save" disabled>Save portraits</button>
 <output id="portrait-note"></output>
 <textarea id="portrait-json" readonly aria-label="Room player portraits" rows="5" style="width:100%"></textarea></details>
 <details id="device-import" hidden><summary>Device model budget</summary>
 <p>Choose Device budget in Detail tier. Check a trusted glb-build manifest against its expected identity. The selected GLB is imported as a fixed tier.</p>
 <label>Project<input id="pack-project"></label><label>Revision<input id="pack-revision"></label><label>Member<input id="pack-member"></label>
 <label>Device<input id="pack-device" placeholder="Unknown uses cheapest compatible tier"></label>
+<label>Graphics preference<select id="pack-preference"><option>auto</option><option>performance</option><option>balanced</option><option>quality</option></select></label>
 <label>Visible instances<input id="pack-count" type="number" value="1" min="1"></label>
 <label>Transfer MiB<input id="pack-transfer" type="number" value="7" min="1"></label>
 <label>Resident MiB<input id="pack-memory" type="number" value="40" min="1"></label>
 <label>Triangles<input id="pack-triangles" type="number" value="360000" min="1"></label>
-<output id="pack-result"></output></details>
+<output id="pack-result"></output>
+<div id="stream-controls" hidden>
+<small>Preview the selected actor using the manifest and local tier files. Test distance changes before importing a fixed tier. Preview does not save models or transfer portraits.</small>
+<label class="file">Preview tier files <input hidden id="stream-files" type="file" multiple accept=".json,.glb"></label>
+<label>Test distance (m)<input id="stream-distance" type="number" min="0" step="0.5" value="0"></label>
+<button id="stream-stop" disabled>End tier preview</button>
+<button hidden id="stream-bind" title="Save the Room first. Copies all selected tiers into game assets.">Bind preview to game</button>
+<button hidden id="stream-clear">Remove selected binding</button>
+<button hidden id="stream-prune">Review stale bindings</button>
+<output id="stream-bindings"></output>
+<output id="stream-report" aria-live="polite"></output>
+</div></details>
+<details id="interactions"><summary>Grip, contact and camera</summary>
+<p>Read tools/interaction-preview.mjs. Inspect the grip at this instant and the first probe contact over the entire shot. Intervals exclude the cut at their end.</p>
+<label>Seconds <input id="motion-time" type="number" min="0" step="0.01" value="0.5"></label>
+<button id="inspect-motion" title="Sample game callbacks without advancing Room or editing the shot">Inspect motion</button>
+<pre id="motion-report" aria-live="polite"></pre></details>
+<details id="scenery"><summary>Static scenery</summary>
+<p>Compare a game-owned immutable preview cell. Prefer authored levels. Undo restores the original geometry.</p>
+<button id="cell-open">Load cells</button><select aria-label="Preview cell" id="cell-select"></select>
+<label>Retained vertices<input id="cell-keep" type="number" min=".25" max=".95" step=".05" value=".5"></label>
+<button data-scenery="authored">Authored</button><button data-scenery="worker">Worker</button><button data-scenery="batch">Batch</button>
+<button data-scenery="original">Undo</button><button id="cell-close">Release</button>
+<div id="cell-stage"></div><pre id="cell-report" style="white-space:pre-wrap"></pre></details>
 <details id="graphics"><summary>Preview &amp; diagnostics</summary>
 <label>Resolution<select id="resolution"><option value=".5">Low</option><option value=".75">Medium</option><option value="1" selected>High</option></select></label>
 <small>Studio uses WebGL2 for cinematic shading and particles. Compare the current base frame without Studio effects in a separate graphics session.</small>
@@ -90,5 +121,7 @@ fieldset{min-width:0;margin:10px 0;padding:8px;border:1px solid #52717e}fieldset
 <div id="snapshot" style="height:45vh;overflow:hidden"></div><output id="backend-info"></output></dialog>
 <footer><span role="status" id="status">Opening project…</span><span id="help">WASD move · Shift run · Space jump</span>
 <label>Pause on tick <input id="breakpoint" type="number" min="1" step="1" style="width:84px"></label></footer>
+<script type="module" src="./interaction-panel.js"></script>
+<script type="module" src="./scenery-panel.js"></script>
 <script type="module" src="./room-studio.js"></script>
 </html>

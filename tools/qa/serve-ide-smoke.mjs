@@ -50,6 +50,8 @@ async function standalone(root,port){
   fs.mkdirSync(artifacts,{recursive:true})
   const game=root??prepare('standalone')
   const server=await createServer({
+    cacheDir:path.join(game,'node_modules/.vite-studio-qa'),
+    optimizeDeps:{include:['@morvillestudios/maverick/production']},
     resolve:{alias:{'../../src/game/MyGame.ts':path.join(game,'src/game/MyGame.ts')}},
     root:path.join(repo,'tools'),configFile:false,logLevel:'error',appType:'mpa',
     server:{host:'127.0.0.1',port,strictPort:true,hmr:false},

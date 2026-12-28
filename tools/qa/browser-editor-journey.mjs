@@ -113,7 +113,8 @@ try {
   }
   const before=await evaluate('window.draws')
   assert.ok(before>0,await evaluate('location.href+document.body.innerText.slice(0,300)+window.draws'))
-  await wait(700)
+  const deadline=Date.now()+10000
+  while(Date.now()<deadline&&await evaluate('window.draws')<=before)await wait(100)
   assert.ok(await evaluate("window.draws>"+before+" && document.querySelectorAll('#game-root canvas').length===1 && !document.querySelector('[data-maverick-loading]') && document.querySelector('#game-root canvas').getContext('webgl2').getError()===0"))
   assert.deepEqual(errors,[])
   console.log('Checked web ZIP and production scripts and running preview')

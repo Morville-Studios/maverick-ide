@@ -18,3 +18,17 @@ Owner decision, 25 December 2026. Add to the next agreed milestone. The IDE owns
 
 
 See [production orchestration tool contract](MCP-ORCHESTRATION-CONTRACT.md) for proposed callable operations, artifact handoff, authorization, idempotent jobs and integrated acceptance.
+
+## 0.17.0 experimental entries
+
+### Report a reproducible issue
+
+Call `plan_game` with the project ID, revision and an `issue` object. Supply `location`, `contentRevision`, `steps`, `expected`, `actual` and a `severity` of low, medium, high or critical. Include the scenario seed, exact actions and observed state. Keep screenshots and recordings local. Submit a brief separately.
+
+Review the candidate in the returned plan. With write access and explicit approval, call `apply_plan` with that token, the same project and revision, an idempotency key and a correlation ID. A new preview replaces the previous token. A change to the creation history invalidates the preview. Reopen Creation plan to inspect the issue. Only the owner can accept, decline, request a retest or verify the fix. The [Signal Run journey](../tools/qa/review-relay.mjs) demonstrates this separation using disposable test decisions.
+
+The approved [SDK decision](MCP-SDK-DECISION.md) uses the split 2.6.0 packages and both stdio handshakes. Preserve the earlier handshake for clients such as Codex CLI 0.167.2. Verify each target client independently before release.
+
+Run `node tools/mcp-inventory.mjs` after an intentional contract change. Review the [inventory diff](mcp-inventory.json) against the registered schemas and the referenced workflow files. Run `npm test` to catch drift and `npm run verify:mcp` for a separate SDK client using disposable games. See [launch and scope](WORKSPACE-017.md). All entries are new. No prior IDs were retired or migrated.
+
+For each release, review the local tool-usage.jsonl by ID, version and test flag alongside explicit skill execution records, tests and static consumers. A listed or referenced skill has unknown execution status until run. The start_skill and finish_skill operations track a single explicit workflow per client. The local skill-usage.jsonl file records skill ID, release, instruction hash, timestamp, elapsed time, completed step count, outcome and test flag. The client reports completion after the ordered tool calls succeed. These receipts cannot prove human review or creative acceptance. Keep inputs, locations and game data out of usage logs. No removals without an owner decision, compatible replacement, migration window, independent regression and documented rollback.

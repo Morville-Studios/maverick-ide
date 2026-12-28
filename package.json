@@ -1,6 +1,6 @@
 {
   "name": "maverick-ide",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -17,6 +17,9 @@
     "verify:ide-frame": "node tools/qa/ide-frame-journey.mjs",
     "verify:ide-map": "node tools/qa/ide-map-journey.mjs",
     "verify:ide-menu": "node tools/qa/ide-menu-journey.mjs",
+    "verify:delivery": "node --experimental-websocket tools/qa/delivery.mjs",
+    "verify:mcp": "node tools/qa/mcp.mjs",
+    "verify:workspace": "node --experimental-websocket tools/qa/browser-workspace.mjs",
     "verify:player": "node --experimental-websocket tools/qa/browser-player-services.mjs",
     "verify:starters": "node --experimental-websocket tools/qa/room-starter.mjs --all",
     "verify:room-starter": "node --experimental-websocket tools/qa/room-starter.mjs",
@@ -24,8 +27,12 @@
     "test:studios": "node tools/qa/studio-smoke.mjs"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
     "@morvillestudios/maverick": "1.1.0",
     "typescript": "5.8.3",
     "vite": "^8.4.4"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0"
   }
 }

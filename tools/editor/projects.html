@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Projects · Maverick IDE</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui;background:#090e17;color:#e2e8f0}
+body{max-width:950px;margin:auto;padding:clamp(16px,4vw,60px)}
+header,.row,article,form{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+header,article{justify-content:space-between}
+h1,h2,p{margin:0}h1{font-size:2rem}h2{font-size:1.15rem;margin-bottom:10px}
+section{background:#101a29;border:1px solid #2b3c54;border-radius:14px;padding:20px;margin-top:22px}
+article{padding:16px 0;border-top:1px solid #2b3c54}
+select,input,button,a{font:inherit;color:inherit;border:1px solid #42546d;border-radius:8px;padding:9px 14px;background:#1c2b41}
+input{flex:1;min-width:0;background:#090e17}
+button,a{cursor:pointer;text-decoration:none}button:hover,a:hover{border-color:#67e8f9}
+.primary{background:#67e8f9;color:#071b25;font-weight:650}button:disabled{opacity:.5}
+small,output{display:block;color:#b0c2d8;overflow-wrap:anywhere}
+output{margin:12px 0;white-space:pre-line}
+#status{color:#ffce86;overflow-wrap:anywhere;margin-top:12px}
+strong{overflow-wrap:anywhere}article div:first-child{flex:1 1 280px;min-width:0}
+</style></head>
+<body>
+<header><div><small>MAVERICK IDE · 0.17.0</small><h1>Projects</h1></div><a class="primary" href="./new-project.html">New project</a></header>
+<section id="current" hidden><h2>Open project</h2><output id="active"></output>
+<details><summary>Attach local MCP client</summary><small>Append these arguments to the local MCP launch command to bind it to this session. Closing the project revokes the grant. Keep the session ID private. For live Room playback, also grant --studio --execute --write and select Allow agent controls in a saved Room tab.</small><output id="lease"></output></details>
+<div class="row"><a id="editor" class="primary" target="_blank" rel="noopener">Go to editor ↗</a><button id="close">Close project</button></div></section>
+<section><h2>Open a trusted project</h2>
+<form id="select"><input id="path" aria-label="Absolute game folder" placeholder="Absolute game folder" required spellcheck="false"><button>Inspect</button></form>
+<output id="details">Inspect the folder before allowing the IDE to run project tools.</output>
+<div id="actions" hidden><button id="open" class="primary">Trust and open</button> <button id="manage">Manage files</button> <button id="relink" hidden>Relink recent</button></div>
+</section>
+<section id="files" hidden>
+<h2>Manage closed project</h2>
+<output id="scope"></output>
+<p>Save editor changes first. Copies include game files and hidden assets. They exclude installed packages, builds, Git history and local QA artifacts. Review custom code and external references independently.</p>
+<details><summary>Review engine migration</summary><output id="migration"></output></details>
+<form id="change">
+<select aria-label="Operation" id="operation"><option value="saveAs">Save As</option><option value="migrate" id="migrate">Upgrade in a copy</option><option value="backup">Back up</option><option value="restore">Restore from this copy</option><option value="rename">Rename folder</option><option value="trash">Delete project</option></select>
+<input aria-label="Empty destination folder" id="destination" placeholder="Absolute path of an empty folder">
+<input aria-label="New ID or folder name" id="name" placeholder="New project ID">
+<button id="apply">Apply</button>
+</form>
+<small id="explain"></small>
+<details><summary>Export a checked game build</summary>
+<form id="delivery">
+<select name="target" aria-label="Target"><option value="web">Web ZIP</option><option value="windows">Windows x64</option><option value="linux">Linux x64</option><option value="mobile">Mobile web</option><option disabled>macOS · unsupported</option></select>
+<input name="output" required placeholder="Absolute output folder" aria-label="Delivery folder">
+<label><input type="checkbox" id="steam">Steam preview only</label>
+<div id="depot" hidden><input name="app" placeholder="Steam AppID"><input name="depot" placeholder="Depot ID"><input name="branch" placeholder="Review branch"><input name="packageId" placeholder="Package ID (optional)"></div>
+<button>Build locally</button>
+</form>
+<small>Desktop requires Go to build and a browser to play. Steam previews create local configuration only. Review the delivery receipt before distribution.</small>
+</details>
+</section>
+<p role="status" id="status"></p>
+<section><h2>Recent projects</h2><div id="items"></div><small>Removing a recent leaves all project files in place.</small></section>
+<script type="module" src="./projects.js"></script></body></html>

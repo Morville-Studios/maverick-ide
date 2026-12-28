@@ -15,7 +15,7 @@ npm start -- "D:/games/my-game"
 
 See [Maverick 1.1 migration and player services](docs/MAVERICK-1.1.md) before upgrading a game. Opening a project never upgrades it.
 
-The IDE binds to loopback and opens the scene editor. Use the same game folder in Open Project. Pass `--no-open` after the folder to print the local URL instead. The Studios keep their /tools/editor/ URLs on the IDE server. The game’s own dev server no longer hosts them. Run `npm start` without a folder to open the New Project page to create a game in an empty folder. Install its dependencies before opening it. For the same wizard in a terminal run `npm run create-maverick -- ../my-game --template platformer --profile balanced --input-preset all` in the IDE folder. Use `npm.cmd` in PowerShell to pass options through unchanged.
+The IDE binds to loopback and opens the scene editor. Use the same game folder in Open Project. Pass `--no-open` after the folder to print the local URL instead. The Studios keep their /tools/editor/ URLs on the IDE server. The game’s own dev server no longer hosts them. Run `npm start` without a folder to open the [0.17 project hub](docs/WORKSPACE-017.md). Inspect a trusted game or choose New project to create a game in an empty folder. Install its dependencies before opening it. For the same wizard in a terminal run `npm run create-maverick -- ../my-game --template platformer --profile balanced --input-preset all` in the IDE folder. Use `npm.cmd` in PowerShell to pass options through unchanged.
 
 Choose **3D Room** to start with a lit scene and a spinning beacon. Open Room Studio to inspect the camera, paint decks, test a traversal link and add actors. In the standalone game, use Graphics to choose a backend and press R to recover the view. For a terminal starter run `npm run create-maverick -- ../my-room --template room --backend auto`.
 
@@ -31,6 +31,9 @@ The UI and project service live in tools/editor to preserve relative imports. se
 
 The [source map](docs/source-map.json) identifies original paths, checksums and relevant source commits. Look up an original under the source repository at the recorded revision. Shared editor copies converge on one module set. Management and new games use the same Play module. The old project-local Vite configuration is replaced by the launcher. Keep the original MIT notice. Older QA scripts and tutorial captures document their original environment. Use the commands above for current verification.
 
+## 0.17.0 source release
+
+See the [0.17.0 release record](docs/RELEASE-0.17.0.md) for installation, verification and rollback. Use the [workspace guide](docs/WORKSPACE-017.md) for creation plans, checked proposals, scenario tests and the optional local MCP server. The [next roadmap](docs/ROADMAP.md#next-roadmap) carries forward creative review, character distribution rights and worn-headset testing.
 
 ## Active next-release plan
 

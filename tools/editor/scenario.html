@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scenario debugger · Maverick IDE</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui;background:#09101c;color:#e5ecf5}body{max-width:1080px;padding:24px;margin:auto}
+main[hidden]{display:none}main{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+section{min-width:0;background:#111c2c;border:1px solid #2c4057;border-radius:12px;padding:20px}
+a{color:#73dddb}button,input,textarea,select{font:inherit;background:#17263c;color:inherit;padding:8px 12px;border-radius:6px;border:1px solid #40546f;margin:4px}
+button{cursor:pointer}button:hover{border-color:#73dddb}label{display:block}textarea{display:block;width:95%;box-sizing:border-box}
+output{color:#ffcc85}pre,output{white-space:pre-wrap;overflow-wrap:anywhere}#state{color:#87e7d7}
+@media(max-width:740px){main{grid-template-columns:1fr}}
+</style></head><body>
+<a href="./index.html">Scene editor</a> · <a href="./creation.html">Creation plan</a>
+<h1>Scenario debugger</h1>
+<p>Development only. A trusted game supplies <code>tools/playtest.mjs</code>. Registered actions run against fresh test state. Keep test handlers pure and disconnected from live services and player saves.</p>
+<button id="load">Load game contract</button><output id="status"></output>
+<main hidden id="panels">
+<section><h2>Starting state</h2>
+<label>Entry<select id="entry"></select></label>
+<label>Seed<input id="seed" type="number" min="0" max="4294967295" value="42"></label>
+<div id="fields"></div>
+<h2>Action sequence</h2><div id="actions"></div>
+<label>One action per line<textarea rows="5" id="sequence"></textarea></label>
+<label>Expected fields as JSON<textarea rows="3" id="expected">{}</textarea></label>
+<button id="reset">Reset</button><button id="step">Step</button><button id="run">Resume</button><button id="pause">Pause</button>
+</section>
+<section><h2>Inspection</h2><pre id="state"></pre>
+<label>New scenario ID<input id="name" placeholder="gate-check"></label>
+<button id="save">Save named test</button>
+<label>Recorded tests<select id="saved"></select></label><button id="replay">Replay</button>
+<button id="download" disabled>Save run report</button><pre id="log"></pre></section></main>
+<script type="module" src="./scenario.js"></script></body></html>

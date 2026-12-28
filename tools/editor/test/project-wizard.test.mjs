@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {crc32} from 'node:zlib';
 import { runInNewContext } from 'node:vm';
 import { gameBuildConfig } from '../game-build-template.mjs';
 import { createHash } from 'node:crypto';
@@ -103,7 +104,19 @@ function directoryHandle(root, failName = null, onFailure = () => {}) {
 const cliDigests = require('./cli-scaffolds.json');
 function assertCliParity(rendered) {
   // Verify the IDE overlays independently, then compare every other byte to the pinned CLI.
-  const files = rendered.files.map(file => {
+  const binding=rendered.files.find(file=>file.path==='tools/room-portraits.json')
+  assert.deepEqual(JSON.parse(Buffer.from(binding.bytes)),{version:1,actors:{}})
+  const adapter=rendered.files.find(file=>file.path==='tools/portrait-maps.js')
+  assert.match(Buffer.from(adapter.bytes).toString(),/await assetHash/)
+  const files = rendered.files.filter(file=>file!==binding&&file!==adapter).map(file => {
+    if(file.path==='src/content/spritesheets/marker.png'){
+      // The historical CLI reference has a bad IDAT checksum. Verify the repair,
+      // then compare every other byte against the original reference.
+      const bytes=Buffer.from(file.bytes)
+      assert.equal(bytes.readUInt32BE(52),crc32(bytes.subarray(37,52)))
+      bytes.writeUInt32BE(0xefbf9577,52)
+      return {...file,bytes}
+    }
     let content = Buffer.from(file.bytes).toString();
     if (file.path === 'package.json') {
       const version = require('../../../package.json').dependencies['@morvillestudios/maverick'];
@@ -254,3 +267,24 @@ test('Three.js wizard and CLI projects share the same entry and registry pins', 
     assert.deepEqual(project.files, result.files);
   }
 });
+test('production plugin refuses editor, playtest and MCP code in the rendered graph',()=>{
+  const [plugin]=runInNewContext(gameBuildConfig(),{module:{},require}).plugins
+  const check=id=>plugin.generateBundle.call({error:message=>{throw Error(message)}},{},{main:{type:'chunk',modules:{[id]:{}}}})
+  check('/game/src/main.ts')
+  for(const id of ['C:\\game\\tools\\playtest.mjs','/game/tools/editor/debug.js','/game/.maverick-ide/replay.js','/game/node_modules/@modelcontextprotocol/sdk/server.js','/game/node_modules/@modelcontextprotocol/server/dist/index.mjs','/game/node_modules/@modelcontextprotocol/client/dist/index.mjs']){
+    assert.throws(()=>check(id),/Development-only/)
+  }
+})
+
+test('standalone build checks public files and handler references outside the module graph',()=>{
+  const [plugin]=runInNewContext(gameBuildConfig(),{module:{},require}).plugins
+  fs.mkdirSync('.artifacts',{recursive:true})
+  const dir=fs.mkdtempSync(path.resolve('.artifacts/public-check-'))
+  fs.writeFileSync(path.join(dir,'index.html'),'<main>Play</main>')
+  plugin.writeBundle({dir})
+  fs.writeFileSync(path.join(dir,'config.json'),JSON.stringify({url:'/__maverick/ide/scenario'}))
+  assert.throws(()=>plugin.writeBundle({dir}),/Development-only reference/)
+  fs.writeFileSync(path.join(dir,'config.json'),'{}')
+  fs.writeFileSync(path.join(dir,'playtest.mjs'),'export const contract={}')
+  assert.throws(()=>plugin.writeBundle({dir}),/Development-only file/)
+})

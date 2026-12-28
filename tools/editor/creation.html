@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creation plan · Maverick IDE</title>
+<style>
+:root{color-scheme:dark;background:#09101c;color:#ebf2ff;font:15px/1.55 system-ui}
+body{max-width:1120px;margin:0 auto;padding:24px}
+a,summary{color:#73dddb}nav,footer,.actions{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+main{display:grid;grid-template-columns: minmax(230px,1fr) minmax(0,2fr);gap:20px;margin:20px 0}
+section,aside,details{background:#111c2c;border:1px solid #2c4057;border-radius:12px;padding:18px;min-width:0}
+input,textarea,button,select{font:inherit;color:inherit;padding:8px 12px;border:1px solid #40546f;border-radius:7px;background:#0b1421}
+textarea,input,aside button{width:100%;box-sizing:border-box}textarea{resize:vertical;min-height:65px}
+button,summary{cursor:pointer}button:hover,button[aria-current=true]{border-color:#67e8f9;background:#183249}
+aside button{text-align:left;margin-bottom:9px}small,output{display:block;color:#abc1dc}
+h1,h2{margin:8px 0}label{display:block;margin:10px 0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:400px;overflow:auto}
+#status{color:#ffcd82}#apply{background:#74dcce;color:#062b32;font-weight:bold}
+@media(max-width:690px){main{grid-template-columns:1fr}body{padding:12px}}
+</style></head>
+<body>
+<nav><a href="./scenario.html">Scenario debugger</a><a href="./index.html">Scene editor</a><a href="./map-studio.html">Map</a><a href="./room-studio.html">Room</a><a href="./project-browser.html">Assets</a><a href="./behavior-studio.html">Behavior</a><a href="./code-studio.html">Code</a><a href="./engine-guide.html">Engine guide</a></nav>
+<h1>Creation plan</h1>
+<output id="identity"></output>
+<p>Ask reads the saved plan. Plan previews a change. Act records only the reviewed change in this game’s local history. No agents, services or paid work start automatically.</p>
+<details id="brief"><summary>Brief and acceptance checks</summary><form id="brief-form"></form></details>
+<main>
+<aside><h2 id="progress">Stages</h2><div id="stages"></div></aside>
+<section><h2 id="title"></h2><output id="metadata"></output>
+<div id="record"></div>
+<form id="stage-form">
+<label>Stage action <select id="operation">
+<option value="start">Start or retry</option><option value="define">Edit stage</option><option value="evidence">Add evidence</option><option value="pause">Pause</option><option value="cancel">Cancel</option><option value="block">Block</option><option value="review">Request review</option><option value="approve">Approve and lock</option><option value="unlock">Unlock</option><option value="revise">Revise</option><option value="lock">Lock</option>
+</select></label>
+<div id="fields"></div><button>Plan stage change</button></form></section>
+</main>
+<details><summary>Art direction and asset rights</summary>
+<form id="style-form"><label>Reference board or project path<input name="reference" required></label><label>Scale and units<input name="units" required></label><label>Palette, lighting and shape language<textarea name="direction" required></textarea></label><button>Plan style guide</button></form>
+<h2>Project and Room assets</h2><p>Review fixed models, streamed tiers and portrait maps by digest. A shared file needs one rights record. Retiring a record preserves the file and earlier decisions.</p><label>Asset <select id="asset"></select></label><button id="inspect">Check file</button><output id="hash"></output>
+<form id="license" hidden></form><div id="retire-records"></div><div id="pending-rights" role="status"></div><pre id="rights"></pre></details>
+<details><summary>Performance evidence</summary>
+<p>Record a representative play session with its build and settings. Device Score in Maverick 1.1 measures a PC. Automatic game benchmarking and requirements generation await an engine release.</p>
+<form id="measurement">
+<label>Device<select name="device"><option value="pc">PC</option><option value="headset">Headset</option></select></label>
+<label><input name="worn" type="checkbox" style="width:auto"> I tested this build wearing the headset</label>
+<label>Hardware and browser<input required name="hardware"></label>
+<label>Build ID or content revision<input required name="build"></label>
+<label>Profile<select name="profile"><option>performance</option><option>balanced</option><option>quality</option></select></label>
+<label>Resolution<select name="resolution"><option>low</option><option>medium</option><option>high</option></select></label>
+<label>Scene and actions<input name="scene" required></label>
+<label>Observed performance, comfort and report reference<textarea name="observations" required></textarea></label>
+<button>Plan observation</button></form>
+<pre id="measurements"></pre></details>
+<details><summary>Playtest feedback</summary>
+<p>Open the trusted game preview to inspect recent errors and frame timing. Recordings include the game canvas only. Enable voice separately. Downloads stay local. Stop or close the preview when finished.</p>
+<button id="feedback-play">Play preview</button><button id="feedback-close" disabled>Close preview</button>
+<iframe id="feedback-game" hidden title="Local playtest" style="width:100%;aspect-ratio:16/9;border:0"></iframe>
+<output id="feedback-timing"></output><pre id="feedback-errors"></pre>
+<button id="feedback-still" disabled>Capture frame</button>
+<label><input id="feedback-voice" style="width:auto" type="checkbox"> Include microphone</label>
+<button id="feedback-record" disabled>Record up to 60 seconds</button><button id="feedback-stop" disabled>Stop recording</button>
+<output id="feedback-note"></output>
+<img id="feedback-image" hidden style="max-width:100%" alt="Captured game frame">
+<a id="feedback-download" hidden>Save frame</a> <a id="feedback-video" hidden>Save recording</a>
+<button id="feedback-mark" disabled>Add timestamp to issue</button>
+<form id="issue"><label>Severity <select name="severity"><option>low</option><option selected>medium</option><option>high</option><option>critical</option></select></label>
+<label>Scene, checkpoint or scenario<input name="location" required></label><label>Steps to reproduce<textarea name="steps" required></textarea></label>
+<label>Expected<input name="expected" required></label><label>Actual<input name="actual" required></label>
+<label>Build, code or asset revision<input name="contentRevision" required></label><button>Plan issue</button></form>
+<div id="issues"></div></details>
+<details><summary>Review a scene or code change</summary>
+<p>Review the exact file changes. Reopen the edited Studio after applying. A changed file requires a new preview.</p>
+<form id="proposal">
+<select id="kind" aria-label="Change type"><option value="translate">Move scene objects</option><option value="code">Replace one source excerpt</option></select>
+<div id="move"><label>Scene ID<input name="scene"></label><label>Object names, one per line<textarea name="names"></textarea></label>
+<label>Horizontal offset<input type="number" name="dx" value="0"></label><label>Vertical offset<input type="number" name="dy" value="0"></label></div>
+<div id="code" hidden><label>Project-relative authored source path<input name="file"></label><label>Unique excerpt<textarea name="search"></textarea></label><label>Replacement<textarea name="replacement"></textarea></label></div>
+<button>Preview checked change</button></form>
+<pre id="diff"></pre><button id="commit-change" hidden>Apply reviewed change</button></details>
+<footer><button id="ask">Ask · refresh saved plan</button><button id="apply" hidden>Act · approve preview</button><span id="status" role="status"></span></footer>
+<pre id="preview"></pre>
+<script type="module" src="./feedback.js"></script>
+<script type="module" src="./creation.js"></script></body></html>

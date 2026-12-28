@@ -1,3 +1,4 @@
+import {checkReleaseFile} from './release-check.mjs'
 // Inject into the game's own Vite config so production builds need no IDE.
 const buildPlugin = String.raw`// Use the modular entries from Maverick's own Three.js dependency. Both
 // renderers must share one core, including loaders and material classes.
@@ -46,6 +47,31 @@ const roomGroups = [
 const gameChunks = {
   name: 'game-chunks',
   apply: 'build',
+  writeBundle(options) {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    function scan(dir, prefix) {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const name = prefix + entry.name;
+        const file = path.join(dir, entry.name);
+        if (entry.isSymbolicLink()) throw Error('Unexpected output link: ' + name);
+        checkReleaseFile(name, () => entry.isFile() ? fs.readFileSync(file, 'utf8') : '');
+        if (entry.isDirectory()) scan(file, name + '/');
+      }
+    }
+    scan(options.dir, '');
+  },
+  generateBundle(_options, bundle) {
+    for (const file of Object.values(bundle)) {
+      if (file.type !== 'chunk') continue;
+      for (const id of Object.keys(file.modules)) {
+        const normalized = id.replaceAll('\\', '/').split('?')[0];
+        if (/\/(?:tools\/(?:(?:playtest|interaction-preview|scenery-preview)\.mjs$|editor\/)|\.maverick-ide\/|@modelcontextprotocol\/)/.test(normalized)) {
+          this.error('Development-only module in game output: ' + normalized);
+        }
+      }
+    }
+  },
   // Three's modular source retains comments and indentation inside GLSL.
   // Only compact static shader literals. Preserve line breaks for directives.
   transform(source, id) {
@@ -89,5 +115,5 @@ const gameChunks = {
 
 export function gameBuildConfig(original = 'module.exports = { plugins: [] };\n') {
   if (!original.includes('plugins: [')) throw Error('Expected Vite plugins in the project template.');
-  return buildPlugin + '\n' + original.replace('plugins: [', 'plugins: [gameChunks, ');
+  return 'const checkReleaseFile = ' + checkReleaseFile.toString() + ';' + '\n' + buildPlugin + '\n' + original.replace('plugins: [', 'plugins: [gameChunks, ');
 }

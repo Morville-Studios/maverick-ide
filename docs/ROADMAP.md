@@ -1,8 +1,22 @@
 # Maverick IDE roadmap — AI-first game creation workspace
 
-Owner direction, 25 December 2026. This is the active next-release prioritization and acceptance register. Reconcile the existing [IDE specification](SPEC-MAVERICK-IDE.md), [delivery gates](engineering/IDE-DELIVERY.md), [MCP/skills architecture](AI-MCP-SKILLS.md) and [competitive review](AI-GAME-WORKFLOW-COMPETITORS.md). Historical AC-1—AC-9 pilots and transferred source evidence remain valid only for their original scope; do not mark full UAT ready merely because those pilots passed. The source baseline is Maverick IDE 0.16.0 with Maverick 1.1.0. See the [release record](RELEASE-0.16.0.md). IDE and engine versions advance independently.
+The source baseline is [Maverick IDE 0.17.0](RELEASE-0.17.0.md) with Maverick 1.1.0. IDE and engine versions advance independently. Reconcile the [IDE specification](SPEC-MAVERICK-IDE.md), [delivery gates](engineering/IDE-DELIVERY.md), [MCP/skills architecture](AI-MCP-SKILLS.md) and [competitive review](AI-GAME-WORKFLOW-COMPETITORS.md). Historical AC1–9 evidence retains its original scope.
 
-## Next release · Maverick 1.1 adoption
+## Next roadmap
+
+On 28 December 2026 the owner deferred the following three decisions and tests from the 0.17.0 IDE source freeze. They remain open. Preserve the existing approval checks and private sample restrictions. No next version number has been assigned.
+
+| Origin | Owner | Evidence required to close |
+| --- | --- | --- |
+| A3 and R1 · Creative approval | Artist and game creator | Review the look, movement, camera, controls, checkpoint recovery and restart in Studio and the standalone pilot. Record acceptance or required changes against the reviewed revision. |
+| A3 · Distribution rights | Rights holder and project owner | Confirm permitted uses and attribution for both character hashes, or replace them. Record decisions in Creation plan and recheck the exported assets before distributing a game. |
+| M11.6 · Physical headset testing | Device tester | Wear the target headset and record device, build, scene, actions, profile, resolution and observations. Mark any untested combinations unmeasured. PC timing and a device manifest cannot substitute for this session. |
+
+## 0.17.0 source freeze
+
+The [workspace guide](WORKSPACE-017.md) retains the 16-check ledger. Fourteen items are implemented and two have deferred acceptance. M11.6 is a separate follow-up. See [local verification](LOCAL-VERIFICATION-017.md) for the private sample runs, independent skill check and device limits. The 0.16.0 carryover table remains a historical baseline.
+
+## Maverick 1.1 adoption
 
 The [1.1 integration record](MAVERICK-1.1.md) tracks the current npm pin, tested coverage and rollback. These milestones extend the workspace plan. Keep runtime implementation in Maverick and game state in the game.
 
@@ -88,7 +102,7 @@ Acceptance in A1/A6: prove an independent local project can plan, author, test a
 
 ## Future release - cross-platform desktop delivery (owner direction, 25 December 2026)
 
-This is a follow-on milestone after the current 16-check creation workspace plan, not a change to its denominator. IDE releases use their own SemVer, independently of the engine and individual game versions. Inspect the actual released IDE version and release/tag history before choosing its next increment; adding a backward-compatible export capability is a minor release, fixes are patches, breaking public changes require a major release after 1.0. The local package declares 0.16.0; that alone does not establish a tagged or published release. Record IDE version, pinned engine version, game version and export/build ID separately. Do not bump a manifest, publish or tag as part of documentation.
+This is a follow-on milestone after the current 16-check creation workspace plan, not a change to its denominator. IDE releases use their own SemVer, independently of the engine and individual game versions. Inspect the actual released IDE version and release/tag history before choosing its next increment; adding a backward-compatible export capability is a minor release, fixes are patches, breaking public changes require a major release after 1.0. The local package declares 0.17.0; that alone does not establish a tagged or published release. Record IDE version, pinned engine version, game version and export/build ID separately. Do not bump a manifest, publish or tag as part of documentation.
 
 - X1 Export target selection: retain existing standalone web build. Offer desktop Windows executable and Linux executable/archive (Debian package as an optional installer target), and macOS application bundle as a planned target. Use actual supported build hosts and architectures; report unsupported targets clearly. Inspect installed Maverick's existing maverick-deliver CLI (see engine GAME-DELIVERY-017.md): it already supports Go-based Windows/Linux launchers and mobile web, requiring a compatible browser on desktop. Reuse the package CLI and existing checked build service. Evaluate Electron or equivalent optional wrapper only where the existing launcher cannot meet a named delivery requirement; dependency approval and security review precede adoption. macOS support and installers are not currently verified.
 - X2 Secure, independent delivery: use the exact checked production web build and chosen output folder; do not package IDE/source/developer debug controls, credentials, unrelated assets or authoring tooling. Include license inventory, manifest/checksums, explicit desktop dependencies and update behavior. Apply the same game save policies and safe migration/repair as the Maverick 1.1 browser plan. Browser export retains on-demand asset delivery; packaged offline builds can intentionally embed its selected distribution assets. Avoid unrestricted desktop renderer privileges, shell execution or remote content access. Manual and MCP/headless export use the same typed service and approval boundaries. 

@@ -3,7 +3,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { webExportZip } = require('./ide-export.cjs');
 const { resolveDefinition } = require('./ide-definition.cjs');
 const { wireInputSignal } = require('./ide-code-wiring.cjs');
 
@@ -80,6 +79,7 @@ function maverickIdeService() {
     },
     configureServer(server) {
       const root = path.resolve(server.config.root);
+      let review;
       const project = require(path.join(root,'tools','project.cjs'));
       server.middlewares.use(async (request, response, next) => {
         const pathname = new URL(request.url ?? '/', 'http://maverick.local').pathname;
@@ -95,6 +95,23 @@ function maverickIdeService() {
         let localIndex = null, stage = 'validation';
         try {
           localIndex = JSON.parse(fs.readFileSync(path.join(root, 'maverick.project.json'), 'utf8'));
+          if (pathname === '/__maverick/ide/streams') {
+            return send(response, 200, await require('../portraits.cjs').portraitRequest(root, await body(request),true));
+          }
+          if (pathname === '/__maverick/ide/portraits') {
+            return send(response, 200, await require('../portraits.cjs').portraitRequest(root, await body(request)));
+          }
+          if (pathname === '/__maverick/ide/scenario') {
+            return send(response, 200, require('../scenario-service.cjs').scenarioService(root, await body(request)));
+          }
+          if (pathname === '/__maverick/ide/review') {
+            const input = await body(request);
+            review ??= (await import('../review.mjs')).reviewSession(root);
+            return send(response, 200, input.operation === 'apply' ? review.apply(input) : await review.propose(input));
+          }
+          if (pathname === '/__maverick/ide/creation') {
+            return send(response, 200, require('../creation.cjs').creation(root, await body(request)));
+          }
           if (pathname === '/__maverick/ide/room') {
             return send(response, 200, await require('./room-files.cjs').roomRequest(root, await body(request)));
           }
@@ -131,10 +148,10 @@ function maverickIdeService() {
             stage = 'build';
             const input = await body(request);
             if (input?.kind !== 'web') throw new Error('Unknown IDE export.');
-            runGate(root, 'build', project);
-            const bytes = webExportZip(root);
+            const { checkedWebBuild } = await import('./web-build.mjs');
+            const { bytes, sha256, revision } = checkedWebBuild(root, project, input.revision);
             response.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${localIndex.projectId}-web.zip"`,
-              'Content-Length': bytes.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+              'X-Web-SHA256': sha256, 'X-Project-Revision': revision, 'Content-Length': bytes.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
             response.end(bytes);
             return;
           }
@@ -158,4 +175,4 @@ function maverickIdeService() {
   };
 }
 
-module.exports = { maverickIdeService };
+module.exports = { maverickIdeService, runGate };

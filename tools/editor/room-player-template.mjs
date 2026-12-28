@@ -1,9 +1,11 @@
+import {streamSource} from './room-stream-template.mjs'
 // Generated game source. Keep the underlying CLI scaffold intact for parity checks.
 export function roomPlayer(projectId, profile, backend, config, player) {
   return `import { LoadingSession, mountGameShell, SoundMixer, GameLog, GameLogLevels } from '@morvillestudios/maverick'
 ${player ? "import { playerOptions"+(config.resolution!=='high'?', initialResolution':'')+" } from '../src/game/PlayerOptions.ts'" : ''}
-import { CharacterQuality3D, CharacterPreparation3D, projectedDetail3D, validatePortrait3D } from '@morvillestudios/maverick/production'
+import { CharacterQuality3D, CharacterPreparation3D, projectedDetail3D, validatePortrait3D, resolvePortrait3D } from '@morvillestudios/maverick/production'
 import { createGraphicsSession3D, PreviewQuality3D, roomDisplay, prepareRoom, createRoomSimulation } from '@morvillestudios/maverick/production'
+import bindings from './room-portraits.json'${config.characterStreaming?'\n'+streamSource:''}
 import { roomInput } from '../src/game/RoomBehavior.ts'
 
 const host = document.getElementById('game-root')
@@ -15,6 +17,7 @@ const mixer = new SoundMixer(new GameLog('Room', GameLogLevels.warn))
 let paused = false, previous, elapsed = 0, frameId
 let game, room, session, display, quality, switching = false, ready = false
 const planner = new CharacterQuality3D()
+const portraitMaps = Object.create(null)
 const portraits = ${JSON.stringify(config.portraits ?? {})}
 const shell = mountGameShell(host, {
   ${player?'...playerOptions().shell,':''}
@@ -56,7 +59,7 @@ async function applySettings(recover = false) {
   resizeView()
   if (!recover && session.info.requested === backend) { describeBackend(); return }
   switching = true
-  try {
+  try {${config.characterStreaming?'\n  releaseStreams()':''}
     if (recover) await session.recover(events.signal)
     else await session.switchBackend(backend, events.signal)
     display?.dispose()
@@ -66,7 +69,7 @@ async function applySettings(recover = false) {
   } catch (error) {
     if (events.signal.aborted) return
     message.textContent = error.message + ' · Continuing on ' + session.info.actual + '. Choose WebGL2 or press R to recover.'
-  } finally {
+  } finally {${config.characterStreaming?'\n    if(!events.signal.aborted)startStreams()':''}
     switching = false
     previous = undefined
     if (!events.signal.aborted && backend !== backendForScene()) void applySettings()
@@ -84,8 +87,8 @@ function sceneForView() {
     castShadow:actor.castShadow
   })),{profile:quality?.settings.level ?? '${profile}', maxHigh:${config.maxHigh}, maxShadows:${config.maxShadows}})
   scene.actors = actors.map((actor,i)=>{
-    const d = decisions[i]
-    const portrait = Object.hasOwn(portraits,actor.id) && portraits[actor.id]
+    const d = decisions[i]${config.characterStreaming?'\n    const fixed=actor;actor=streamActor(actor,views)':''}
+    const portrait = ${config.characterStreaming?"actor===fixed && ":""}Object.hasOwn(portraits,actor.id) && portraits[actor.id]
     return {...actor, ...(d.castShadow?{}:{castShadow:false}),
       ...(portrait?{portrait:{...portrait,quality:d.material}}:{})}
   })
@@ -130,6 +133,14 @@ async function read(path,signal) {
 }
 loading.run('Room', batch => batch.task('room', async signal => {
   room = await (await read('room.json',signal)).json()
+  for(const actor of room.actors) {
+    const binding=bindings.actors[actor.id]
+    if(binding?.asset===actor.asset) {
+      const {loadMaps}=await import('./portrait-maps.js')
+      await loadMaps(binding.portrait,portraitMaps,location.href,signal)
+      portraits[actor.id]=resolvePortrait3D(binding.portrait,portraitMaps)
+    }
+  }
   game = createRoomSimulation(room,roomInput,{actorCollisions:${config.actorCollisions} && !!room.landscape?.length})
   const shading = host.querySelector('select[aria-label="Shading"]')
   if (shading) shading.disabled = room.world.camera.kind !== 'perspective'
@@ -153,7 +164,7 @@ loading.run('Room', batch => batch.task('room', async signal => {
   const assets = await prepareRoom(models,room,async hash => (await read('models/'+hash+'.glb',signal)).arrayBuffer(),signal)
   try {
     quality = PreviewQuality3D.fromProfile(shell.settings.profile)
-    planner.reset()
+    planner.reset()${config.characterStreaming?'\n    startStreams()':''}
     for (const actor of room.actors) {
       if (Object.hasOwn(portraits,actor.id)) {
         const warnings = validatePortrait3D(portraits[actor.id],assets.loaded.get(actor.asset)?.materials)
@@ -185,10 +196,11 @@ function destroy() {
   ready = false
   events.abort()
   cancelAnimationFrame(frameId)
-  resize.disconnect()
+  resize.disconnect()${config.characterStreaming?'\n  releaseStreams()':''}
   loading.dispose()
   display?.dispose()
   session?.dispose()
+  for(const texture of Object.values(portraitMaps))texture.dispose()
   mixer.dispose()
   shell.dispose()
 }

@@ -6,20 +6,53 @@ ${slots ? "import { SaveManager, createSaveMenu } from '@morvillestudios/maveric
 ${delivery ? "import { GameAssetDelivery } from '@morvillestudios/maverick'" : ''}
 ${deviceScore ? "import { testDevice3D, describeDevice, validateDeviceRequirements } from '@morvillestudios/maverick/production'" : ''}
 
-// Keep player progress separate from the editor. The example restores scene
-// entry only. Extend Progress, validation and migrations together for your game.
+${slots ? `// Game-owned progress. Gameplay can update progressFor(game) directly.
+// Version 1 stored scene only. Version 2 added score. Version 3 adds items.
+type Progress = { scene: string; score: number; items: string[] }
+const runs = new WeakMap<Game, Omit<Progress,'scene'>>()
+export function progressFor(game: Game) {
+  let current = runs.get(game)
+  if (!current) {
+    current = {score:0,items:[]}
+    runs.set(game,current)
+  }
+  return current
+}
+export function progressPolicy(game: Game) {
+  const validate = (v: unknown): v is Progress => {
+    if (!v || typeof v !== 'object') return false
+    const p = v as Partial<Progress>
+    return typeof p.scene === 'string' && game.Scenes.has(p.scene) &&
+      typeof p.score === 'number' && Number.isSafeInteger(p.score) && p.score >= 0 &&
+      Array.isArray(p.items) && p.items.length <= 256 &&
+      p.items.every(id=>typeof id==='string' && /^[a-z][a-z0-9-]{0,63}$/.test(id))
+  }
+  const migrations = {
+    1: (old:Record<string,unknown>) => ({scene:old.scene,score:0}),
+    2: (old:Record<string,unknown>) => ({scene:old.scene,score:old.score,items:[]})
+  }
+  return {validate,migrations}
+}` : ''}
 export function playerOptions(game?: Game) {
   const shell: GameShellOptions = {}
   let checkpoint = () => false
 ${slots ? `  if (game) {
-    type Progress = { scene: string }
-    const validate = (v: unknown): v is Progress => !!v && typeof v === 'object' &&
-      'scene' in v && typeof v.scene === 'string' && game.Scenes.has(v.scene)
-    const manager = new SaveManager('${projectId}', 1)
-    const slots = manager.slots({validate, ${savePolicy==='manual'?'manual: 3, confirmOverwrite: true, confirmDelete: true':savePolicy==='checkpoint'?'checkpoint: true':'write: false, load: false, delete: false'}})
-    const capture = () => ({ scene: game.Scenes.Current?.Id ?? '' })
+    const manager = new SaveManager('${projectId}', 3)
+    const slots = manager.slots<Progress>({...progressPolicy(game), ${savePolicy==='manual'?'manual: 3, confirmOverwrite: true, confirmDelete: true':savePolicy==='checkpoint'?'checkpoint: true':'write: false, load: false, delete: false'}})
+    const capture = () => ({ scene: game.Scenes.Current?.Id ?? '', ...structuredClone(progressFor(game)) })
     ${savePolicy==='hardcore' ? 'shell.controls = {save:false,load:false}' : `shell.saves = createSaveMenu(slots, capture, progress => {
-      void game.Scenes.loadTo(progress.scene,game).ready.catch(error => console.error('Restore scene',error))
+      const current = progressFor(game)
+      const previous = structuredClone(current)
+      Object.assign(current,{score:progress.score,items:[...progress.items]})
+      try {
+        void game.Scenes.loadTo(progress.scene,game).ready.catch(error => {
+          Object.assign(current,previous)
+          console.error('Restore scene',error)
+        })
+      } catch (error) {
+        Object.assign(current,previous)
+        throw error
+      }
     })`}
     ${savePolicy==='checkpoint' ? `const slot = { kind:'checkpoint' } as const
     let firstEntry = true
