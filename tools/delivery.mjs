@@ -1,3 +1,4 @@
+import {bundleWindows} from './desktop-electron/build.mjs'
 import {creation} from './creation.cjs'
 import {checkedWebBuild} from './editor/web-build.mjs'
 import path from 'node:path'
@@ -77,8 +78,12 @@ export function deliver(root,input,output){
   const {dir,manifest}=projectEngine(root)
   const pin=game.devDependencies?.[manifest.name]??game.dependencies?.[manifest.name]
   if(pin!==manifest.version||!inside(root,dir))throw Error('Install the project’s exact engine pin before delivery.')
+  const requested=game.maverick?.desktopRuntime
+  const bundled=target==='windows'&&requested==='bundled'
+  if(requested&&['windows','linux'].includes(target)&&(!bundled||steam))
+    throw Error('This project requires a supported bundled runtime. No browser or Steam fallback.')
   const cli=manifest.bin?.['maverick-deliver']
-  if(target!=='web'&&(!cli||!inside(dir,fs.realpathSync(path.resolve(dir,cli)))))throw Error('No local delivery CLI. Review the engine migration.')
+  if(target!=='web'&&!bundled&&(!cli||!inside(dir,fs.realpathSync(path.resolve(dir,cli)))))throw Error('No local delivery CLI. Review the engine migration.')
   const review=creation(root,{mode:'ask'})
   const snapshot=new Map()
   const {bytes:archive}=checkedWebBuild(root,project,revision,snapshot)
@@ -86,16 +91,20 @@ export function deliver(root,input,output){
   const web=inventory(dist)
   if(snapshot.size!==web.length||web.some(f=>!snapshot.has(f.path)||sha256(snapshot.get(f.path))!==f.sha256))
     throw Error('Build changed after archive validation. Review and retry.')
-  snapshot.clear()
+  if(!bundled)snapshot.clear()
   if(creation(root,{mode:'ask'}).version!==review.version)throw Error('Project changed during export. Review and retry.')
   const {indexedAssets,untrackedModels,missingModels,summary}=reviewExport(review,web)
   const buildId=sha256(JSON.stringify(web))
   const name=projectId+'-'+target+'-'+buildId.slice(0,12)+(steam?'-steam-'+steam.depot:'')
   const destination=path.join(output,name)
   const put=(file,bytes)=>fs.writeFileSync(path.join(destination,file),bytes,{flag:'wx'})
+  let runtime
   if(target==='web'){
     fs.mkdirSync(destination)
     put(projectId+'.zip',archive)
+  }else if(bundled){
+    runtime=bundleWindows({projectId,version:game.version,title:game.maverick.title??projectId,author:game.maverick.publisher??game.author,snapshot,web,destination})
+    snapshot.clear()
   }else{
     execFileSync(process.execPath,[path.resolve(dir,cli),projectId,dist,destination,target,...(steam?[steam.app,steam.depot]:[])],
       {cwd:root,timeout:180000,windowsHide:true,stdio:['ignore','pipe','pipe']})
@@ -135,10 +144,10 @@ export function deliver(root,input,output){
   }
   const receipt={target,projectId,version:game.version,revision,engine:manifest.version,ide:json(path.join(ide,'package.json')).version,
     buildId,web,reviewedContent:review.project.content,indexedAssets,untrackedModels,missingModels,files:inventory(destination),steam,
-    executable,updates:'Manual replacement. Retain the prior build, project ID, browser profile and storage origin.',
+    executable,...(bundled?{runtime}:{}),updates:bundled?'Manual replacement. Keep the project ID and game data directory stable.':'Manual replacement. Retain the prior build, project ID, browser profile and storage origin.',
     distribution:'Local verification only. Inspect all assets, permissions and licenses before distribution.',
-    requirements:desktop?['x64','installed compatible browser','loopback networking']:['compatible browser'],
-    verification:{...summary,nativeProbe:desktop&&process.arch==='x64'&&(process.platform==='win32'?'windows':process.platform)===target,
+    requirements:bundled?['Windows x64','WebGL2 graphics']:desktop?['x64','installed compatible browser','loopback networking']:['compatible browser'],
+    verification:{...summary,nativeProbe:!bundled&&desktop&&process.arch==='x64'&&(process.platform==='win32'?'windows':process.platform)===target,
       installation:'pending',assetRights:'owner review required',storeApproval:'not submitted'}}
   put('delivery.json',JSON.stringify(receipt,null,2)+'\n')
   return {name,target,buildId,files:receipt.files.length,summary:receipt.verification,requirements:receipt.requirements}

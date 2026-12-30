@@ -1,5 +1,7 @@
 # Maverick IDE
 
+- **Consumer capability preflight:** Read the [Morville consumer capability brief](https://github.com/Morville-Studios/maverick/blob/master/docs/AI-GUIDE.md#morville-consumer-capability-brief) in Maverick's local or installed AI guide before planning any shared feature. Inspect actual installed APIs and delivered Avatarium manifest/sidecars or Cinemo outputs, record owner, reuse and only the real gap; no duplicated production implementation. Producer documentation is authoritative; keep the packaged brief current and pass it to new consumer projects.
+
 ## Mandatory technology due diligence before recommendations
 
 All agents, including architects, planners, implementers and reviewers, must research and compare technology choices before recommending, approving, designing or implementing a new capability, dependency, upgrade, replacement or workaround. Do not treat the first package, familiar implementation, registry result or historical recommendation as the answer.

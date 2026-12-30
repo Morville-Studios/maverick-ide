@@ -1,0 +1,42 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import {execFileSync} from 'node:child_process'
+import {fileURLToPath} from 'node:url'
+const here=fileURLToPath(new URL('.',import.meta.url))
+
+export function bundleWindows({projectId,version,title,author,snapshot,web,destination}){
+  if(process.platform!=='win32'||process.arch!=='x64')throw Error('Bundled Windows export requires Windows x64.')
+  if(fs.existsSync(destination))throw Error('Choose a fresh delivery directory.')
+  if(!/^[0-9]+\.[0-9]+\.[0-9]+$/.test(version))throw Error('Expected a numeric desktop version.')
+  if(typeof author!=='string'||!author.trim()||author.length>96)throw Error('Provide a desktop publisher.')
+  if(typeof title!=='string'||!title.trim()||title.length>96)throw Error('Invalid desktop title.')
+  const stage=fs.mkdtempSync(path.join(path.dirname(destination),'.ide-windows-'))
+  try{
+    const source=path.join(stage,'app')
+    const folder=path.join(source,'web')
+    fs.mkdirSync(folder,{recursive:true})
+    const known=new Set()
+    for(const [relative,bytes] of snapshot){
+      const key=relative.toLowerCase()
+      if(known.has(key)||relative.split('/').some(part=>!part||/[\\:*?"<>|]|[. ]$/.test(part)||/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(part)))
+        throw Error('Unsafe or duplicate Windows asset '+relative)
+      known.add(key)
+      const file=path.join(folder,relative)
+      fs.mkdirSync(path.dirname(file),{recursive:true})
+      fs.writeFileSync(file,bytes,{flag:'wx'})
+    }
+    fs.copyFileSync(path.join(here,'main.cjs'),path.join(source,'main.cjs'))
+    fs.writeFileSync(path.join(source,'inventory.json'),JSON.stringify(web))
+    fs.writeFileSync(path.join(source,'package.json'),JSON.stringify({name:projectId,version,title,author,main:'main.cjs',private:true}))
+    const cache=path.resolve(here,'../../.artifacts/cf07-electron-cache')
+    execFileSync(process.execPath,[path.join(here,'pack.mjs'),stage,cache],
+      {cwd:here,timeout:180000,windowsHide:true,stdio:['ignore','pipe','pipe']})
+    const {built,runtime}=JSON.parse(fs.readFileSync(path.join(stage,'result.json')))
+    if(path.dirname(built)!==path.join(stage,'bundle'))throw Error('Unexpected packager destination')
+    fs.mkdirSync(destination)
+    fs.renameSync(built,path.join(destination,'content'))
+    return runtime
+  }finally{
+    fs.rmSync(stage,{force:true,recursive:true})
+  }
+}
