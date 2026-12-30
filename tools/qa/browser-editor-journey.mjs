@@ -26,7 +26,7 @@ const origin='http://127.0.0.1:'+server.httpServer.address().port+'/tools/editor
 fs.mkdirSync('.artifacts',{recursive:true});
 let browser
 try {
-  browser=await browserSession(editorBrowser,false,{software:true,url:origin+'code-studio.html'})
+  browser=await browserSession(editorBrowser,false,{url:origin+'code-studio.html'})
   const {socket,profile}=browser
 
   let serial=0

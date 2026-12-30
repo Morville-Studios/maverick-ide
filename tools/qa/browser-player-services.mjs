@@ -13,6 +13,8 @@ import {editorBrowser} from './editor-browser.mjs'
 import {installRuntime,npm} from './journey-runtime.mjs'
 import {examples} from '../editor/engine-examples.mjs'
 
+const portable=process.env.MAVERICK_QA_PORTABLE==='1'
+
 // The archived 1.1.0 engines wrote these records using the progress captured
 // by each release's generated game. Test the current menu on the same origin.
 async function checkSaveReleases(evaluate){
@@ -116,6 +118,10 @@ for(const policy of ['manual','checkpoint','hardcore']){
     assert.doesNotMatch(url,/gpu-backend-|three-gpu-|actors-/)
     assert.equal(createHash('sha256').update(fs.readFileSync(path.join(dist,url))).digest('hex'),sha256,url)
   }
+  if(portable){
+    console.log('PASS',policy,'game build and startup integrity')
+    continue
+  }
   const {createServer,preview}=await import(pathToFileURL(path.join(root,'node_modules/vite/dist/node/index.js')))
   for(const production of [false,true]){
     const server=production ? await preview({root,configFile:false,preview:{host:'127.0.0.1',port:0}})
@@ -212,5 +218,5 @@ for(const policy of ['manual','checkpoint','hardcore']){
     }
   }
 }
-console.log('PASS: manual, checkpoint and hardcore, preview and production menus, save, reload, restore and verified production repair')
+if(!portable)console.log('PASS: manual, checkpoint and hardcore, preview and production menus, save, reload, restore and verified production repair')
 })

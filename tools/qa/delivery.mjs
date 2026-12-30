@@ -46,7 +46,8 @@ fs.mkdirSync(path.join(root,'public'),{recursive:true})
 fs.writeFileSync(path.join(root,'public/extra.glb'),'untracked QA file')
 let webId
 console.log('Local QA only',out)
-for(const target of ['web','windows','linux','mobile']){
+const targets=process.env.MAVERICK_QA_PORTABLE==='1'?['web']:['web','windows','linux','mobile']
+for(const target of targets){
   const steam=['windows','linux'].includes(target)?{app:'100000',depot:target==='windows'?'100001':'100002',branch:'fixture',packageId:'100003'}:null
   const result=deliver(root,{...input,target,steam},out)
   const folder=path.join(out,result.name)
@@ -79,7 +80,7 @@ for(const target of ['web','windows','linux','mobile']){
   }
   console.log(target,result.name,result.summary)
   if(data.verification.nativeProbe){
-    const browser=await browserSession(editorBrowser,false,{software:true})
+    const browser=await browserSession(editorBrowser)
     const {send,evaluate,ready,errors}=playerSession(browser)
     let original
     async function launch(label){

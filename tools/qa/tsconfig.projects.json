@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "target": "ES2022",
+    "module": "NodeNext",
+    "allowUnusedLabels": false,
+    "allowUnreachableCode": false
+  },
+  "include": ["../editor/*-project.mjs", "../editor/room-budgets.mjs", "../editor/code-highlight.mjs", "../editor/sprite-grid.mjs", "../editor/scene-hierarchy.mjs", "../editor/behavior-timeline.mjs", "../editor/map-terrain.mjs"],
+  "exclude": ["../editor/editor-project.mjs"]
+}

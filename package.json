@@ -8,6 +8,14 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
+    "prepare": "husky",
+    "lint": "tsc -p tools/qa/tsconfig.syntax.json",
+    "typecheck": "tsc -p tools/qa/tsconfig.projects.json",
+    "test:fast": "node --test tools/editor/test/project-io.test.mjs tools/editor/test/save-releases.test.mjs tools/editor/test/mcp-inventory.test.mjs tools/editor/test/verification.test.mjs",
+    "precommit": "npm run lint && npm run typecheck && npm run test:fast",
+    "verify:ci": "node tools/qa/verify.mjs ci",
+    "verify:graphics": "node tools/qa/verify.mjs graphics",
+    "verify:release": "npm run verify:ci && npm run verify:graphics",
     "start": "node server.mjs",
     "create-maverick": "node tools/qa/scaffold.mjs",
     "test": "node tools/qa/tests.mjs",
@@ -33,6 +41,7 @@
     "vite": "^8.4.4"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "2.6.0"
+    "@modelcontextprotocol/client": "2.6.0",
+    "husky": "9.1.7"
   }
 }

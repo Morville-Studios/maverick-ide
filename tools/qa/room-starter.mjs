@@ -81,6 +81,10 @@ async function checkGame(template,startup,dir){
   assert.ok(fs.readFileSync(path.join(assets,game.name),'utf8').includes(mark))
   assert.ok(total+image.length<=maxRaw,'JS and mark exceed '+maxRaw+' bytes')
   assert.ok(gzip+image.length<=maxGzip,'Gzipped JS and mark exceed '+maxGzip+' bytes')
+  if(process.env.MAVERICK_QA_PORTABLE==='1'){
+    console.log('PASS:',template,startup,'standalone build and bundle budgets')
+    return
+  }
   const {preview}=await import(pathToFileURL(path.join(root,'node_modules/vite/dist/node/index.js')))
   const server=await preview({root,configFile:false,preview:{host:'127.0.0.1',port:0}})
   let browser

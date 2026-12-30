@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "noEmit": true,
+    "noResolve": true,
+    "skipLibCheck": true,
+    "target": "ES2022",
+    "module": "NodeNext"
+  },
+  "include": ["../../server.mjs", "../**/*.mjs", "../**/*.cjs", "../**/*.js", "../../packages/create-maverick/test/**/*.cjs"],
+  "exclude": ["../**/node_modules", "../**/dist"]
+}

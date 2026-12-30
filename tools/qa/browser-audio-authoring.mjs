@@ -44,7 +44,7 @@ let browser
 try {
 await server.listen();
 const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
-  browser=await browserSession(editorBrowser,false,{software:true,flags:[]})
+  browser=await browserSession(editorBrowser)
   const {socket}=browser
 let serial = 0; const pending = new Map(), exceptions = [];
 socket.onmessage = event => {

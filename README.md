@@ -29,6 +29,15 @@ Code Studio can save checked changes and set breakpoints. Play, pause, step, ins
 
 ## Verify
 
+In a trusted Git checkout, run `npm ci` with Node 22.12+ to install the IDE dependencies and enable Husky. The pre-commit hook runs JavaScript syntax checks, targeted TypeScript checks of editor modules and fast unit tests. Run `npm run precommit` to reproduce it manually.
+
+Run **`npm run verify:release`** on a local machine with WebGL2, Chrome or Edge and Go before release. Record the revision, hardware, browser and results. It runs both suites in order.
+
+- `npm run verify:ci` runs the portable checks used by [GitHub Actions](.github/workflows/ci.yml), including project validation, build budgets, MCP permissions and web packaging. The workflow also audits dependencies. Browser launches fail in portable mode.
+- `npm run verify:graphics` runs full pilots, delivery, MCP, player services, starters, Room, workspace, replay and Studio checks locally. This includes native launches, playback, simulated XR and browser recovery. A hosted pass alone leaves this gate open. Physical device and creative acceptance remain separate.
+
+Individual commands retain their full local behavior. Run `npm run verify:delivery` on both Windows x64 and Linux x64 for native coverage. Each host launches its own package and checks save and reload. Cross-building alone leaves the other host's launch pending.
+
 Run `npm test` and `npm run test:pilots`. Run `npm run verify:starters` for independent installs, builds, [bundle size checks](docs/MAVERICK-1.md#production-bundle-sizes) and browser playback of every template and startup choice. The browser checks use Edge on Windows or CHROME_BIN. Run the five verify:ide-* scripts listed in package.json for starter, wizard, animation, map and menu authoring. Run `npm run verify:room` for Room Studio and `npm run verify:room-starter` for the independent 3D build, TypeScript examples and browser graphics checks. Run `npm run test:studios` for all [Studio checks](docs/engineering/STUDIO-CHECKS.md). The pilots work in disposable folders under .artifacts. Their copies of Management, Circus and Kung Fu contain game data and authored source. They install the package separately and use no embedded editor.
 
 The UI and project service live in tools/editor to preserve relative imports. server.mjs serves them over the game workspace without writing them into it. The wizard consumes generated starter data. Refresh it only from an approved unpacked headless CLI artifact with `node tools/qa/sync-project-wizard-template.mjs <path-to-create-maverick.js>`. Review the generated fixtures against the matching CLI revision. The service calls the game's own project tools. The IDE does not maintain a second runtime or project validator.

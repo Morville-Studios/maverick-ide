@@ -42,6 +42,7 @@ function track(close){
 // A unique profile and the endpoint announced by this child identify the
 // owned browser. Never connect to a pre-existing local debugging port.
 export async function browserSession(binary,ff=false,{signal,flags=[],url='about:blank',timeoutMs=30000}={}){
+  if(process.env.MAVERICK_QA_PORTABLE==='1')throw Error('Portable verification cannot launch a browser.')
   signal?.throwIfAborted()
   const startup=AbortSignal.timeout(timeoutMs)
   const profile=fs.mkdtempSync(path.join(os.tmpdir(),'maverick-browser-'))

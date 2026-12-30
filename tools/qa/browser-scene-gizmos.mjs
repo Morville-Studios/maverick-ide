@@ -55,7 +55,7 @@ let browser
 try {
 await server.listen();
 const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
-  browser=await browserSession(editorBrowser,false,{software:true,flags:[process.argv.includes('--compact') ? '--window-size=800,720' : '--window-size=1440,960']})
+  browser=await browserSession(editorBrowser,false,{flags:[process.argv.includes('--compact') ? '--window-size=800,720' : '--window-size=1440,960']})
   const {socket}=browser
 let serial = 0;
 const pending = new Map(), exceptions = [];

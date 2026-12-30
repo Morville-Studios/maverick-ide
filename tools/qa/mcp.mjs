@@ -14,6 +14,7 @@ import assert from 'node:assert/strict'
 import {Client} from '@modelcontextprotocol/client'
 import {StdioClientTransport} from '@modelcontextprotocol/client/stdio'
 import {installRuntime} from './journey-runtime.mjs'
+const portable=process.env.MAVERICK_QA_PORTABLE==='1'
 fs.mkdirSync('.artifacts',{recursive:true})
 const temporary=temporaryScope()
 try {
@@ -61,11 +62,11 @@ fs.writeFileSync(path.join(root,rules),'export const reward=1\n',{flag:'wx'})
 const scenarioModule=fs.readFileSync('tools/qa/scenario-fixture.mjs','utf8').replace('state.coins+=2','state.coins+=reward')
 fs.writeFileSync(path.join(root,'tools/playtest.mjs'),"import {reward} from '../src/game/HarborRules.mjs'\n"+scenarioModule,{flag:'wx'})
 installRuntime(root)
-if(process.env.MAVERICK_VERIFY_CLAUDE){
+if(!portable&&process.env.MAVERICK_VERIFY_CLAUDE){
   const {verifyClaude}=await import('./claude-mcp.mjs')
   await verifyClaude(root)
 }
-if(process.argv.includes('--codex')||process.env.MAVERICK_VERIFY_CODEX==='1'){
+if(!portable&&(process.argv.includes('--codex')||process.env.MAVERICK_VERIFY_CODEX==='1')){
   const {verifyCodex}=await import('./codex-mcp.mjs')
   await verifyCodex(root)
   await verifyCodex(root,{write:true})
@@ -76,11 +77,11 @@ const files=['azure.glb','amber.glb'].map(name=>{
   return dest
 })
 const {pack}=devicePack(base,files)
-const film=await cinematicFixture(base)
+const media=portable?[]:['--cinematic',await cinematicFixture(base),'--playtest']
 for(const writable of [false,true]){
   const client=new Client({name:'maverick-qa',version:'0.18.0'},{versionNegotiation:{mode:'auto'}})
   const transport=new StdioClientTransport({command:process.execPath,
-    args:['tools/mcp.mjs','--project',root,'--test-receipts',base,...(writable?['--execute','--cast',pack,'--cinematic',film,'--playtest','--write','--output',output]:[])]})
+    args:['tools/mcp.mjs','--project',root,'--test-receipts',base,...(writable?['--execute','--cast',pack,...media,'--write','--output',output]:[])]})
   await client.connect(transport,writable?{}:{prior:{kind:'legacy'}})
   assert.equal(client.getNegotiatedProtocolVersion(),writable?'2026-07-28':'2025-11-25')
   console.log('PASS negotiated',client.getNegotiatedProtocolVersion())
@@ -106,7 +107,7 @@ for(const writable of [false,true]){
       assert.ok(audit.result.reports.every(report=>report.engine===engine))
     }
     assert.equal(tools.some(t=>t.name.endsWith('run_check')),writable)
-    assert.equal(tools.some(t=>t.name.endsWith('playtest')),writable)
+    assert.equal(tools.some(t=>t.name.endsWith('playtest')),writable&&!portable)
     await call('inspect_project',{...scope,root:'..'},true)
     await call('inspect_project',{...scope,projectId:'other'},true)
     const {sessionId}=await call('open_project',scope)
@@ -236,42 +237,47 @@ for(const writable of [false,true]){
     }
     assert.equal((await call('job_status',ref)).status,'cancelled')
     await call('job_status',{...ref,jobId:'other'},true)
-    const cue={...scope,manifest:cinematic.manifest,artifactId:cinematic.artifactId,sourceRevision:cinematic.revision,id:'intro',trigger:'opening'}
-    await call('import_cinematic',{...cue,id:'../outside'},true)
-    await call('import_cinematic',{...cue,sourceRevision:'wrong'},true)
-    const pendingFilm=await call('import_cinematic',cue)
-    const track=path.join(base,'sample.vtt')
-    const originalTrack=fs.readFileSync(track)
-    fs.appendFileSync(track,' ')
-    await call('apply_bundle',{...commit,token:pendingFilm.token,idempotencyKey:'stale-film'},true)
-    fs.writeFileSync(track,originalTrack)
-    const reviewedFilm=await call('import_cinematic',cue)
-    const filmApproval={...commit,token:reviewedFilm.token,idempotencyKey:'film'}
-    const importedFilm=await call('apply_bundle',filmApproval)
-    assert.deepEqual(await call('apply_bundle',filmApproval),importedFilm)
-    assert.deepEqual((await call('plan_game',scope)).missingRights.sort(),['cinematic:intro:captions','cinematic:intro:video'])
-    await call('import_cinematic',cue,true)
-    const playRun=await start('graybox-playtest')
-    await call('plan_game',scope)
-    await call('inspect_project',{...scope,scene:'starter'})
-    const play={...scope,approved:true,keys:['ArrowRight','Space'],idempotencyKey:'play',correlationId:'qa'}
-    await call('playtest',{...play,keys:['F12']},true)
-    await call('playtest',{...play,approved:false},true)
-    const shot=await call('playtest',play)
-    assert.deepEqual(shot.diagnostics,{exceptions:0,missing:0,blocked:0,keys:play.keys})
-    assert.deepEqual(await call('playtest',play),shot)
-    const viewport=fs.readFileSync(path.join(output,shot.file))
-    assert.equal(viewport.readUInt32BE(16),960)
-    assert.equal(viewport.readUInt32BE(20),540)
-    await finish(playRun)
+    let shot,importedFilm,reviewedFilm
+    if(!portable){
+      const cue={...scope,manifest:cinematic.manifest,artifactId:cinematic.artifactId,sourceRevision:cinematic.revision,id:'intro',trigger:'opening'}
+      await call('import_cinematic',{...cue,id:'../outside'},true)
+      await call('import_cinematic',{...cue,sourceRevision:'wrong'},true)
+      const pendingFilm=await call('import_cinematic',cue)
+      const track=path.join(base,'sample.vtt')
+      const originalTrack=fs.readFileSync(track)
+      fs.appendFileSync(track,' ')
+      await call('apply_bundle',{...commit,token:pendingFilm.token,idempotencyKey:'stale-film'},true)
+      fs.writeFileSync(track,originalTrack)
+      reviewedFilm=await call('import_cinematic',cue)
+      const filmApproval={...commit,token:reviewedFilm.token,idempotencyKey:'film'}
+      importedFilm=await call('apply_bundle',filmApproval)
+      assert.deepEqual(await call('apply_bundle',filmApproval),importedFilm)
+      assert.deepEqual((await call('plan_game',scope)).missingRights.sort(),['cinematic:intro:captions','cinematic:intro:video'])
+      await call('import_cinematic',cue,true)
+      const playRun=await start('graybox-playtest')
+      await call('plan_game',scope)
+      await call('inspect_project',{...scope,scene:'starter'})
+      const play={...scope,approved:true,keys:['ArrowRight','Space'],idempotencyKey:'play',correlationId:'qa'}
+      await call('playtest',{...play,keys:['F12']},true)
+      await call('playtest',{...play,approved:false},true)
+      shot=await call('playtest',play)
+      assert.deepEqual(shot.diagnostics,{exceptions:0,missing:0,blocked:0,keys:play.keys})
+      assert.deepEqual(await call('playtest',play),shot)
+      const viewport=fs.readFileSync(path.join(output,shot.file))
+      assert.equal(viewport.readUInt32BE(16),960)
+      assert.equal(viewport.readUInt32BE(20),540)
+      await finish(playRun)
+    }
     const archive=await call('export_build',{...scope,approved:true,idempotencyKey:'export',correlationId:'qa'})
     assert.equal(fs.statSync(path.join(output,archive.file)).size,archive.bytes)
-    assert.equal(shot.buildId,archive.sha256)
+    if(!portable)assert.equal(shot.buildId,archive.sha256)
     const delivery=await call('package_game',{...scope,approved:true,target:'web',idempotencyKey:'package',correlationId:'qa'})
     assert.ok(fs.existsSync(path.join(output,delivery.name,'delivery.json')))
-    await checkCinematic(root)
-    await call('apply_bundle',{...commit,token:importedFilm.undo.token,idempotencyKey:'film-undo'})
-    assert.equal(fs.existsSync(path.join(root,reviewedFilm.file)),false)
+    if(!portable){
+      await checkCinematic(root)
+      await call('apply_bundle',{...commit,token:importedFilm.undo.token,idempotencyKey:'film-undo'})
+      assert.equal(fs.existsSync(path.join(root,reviewedFilm.file)),false)
+    }
     const roomFile=path.join(root,'public/room.json')
     const original=JSON.stringify(starterRoom())+'\r\n'
     fs.mkdirSync(path.dirname(roomFile),{recursive:true})
@@ -341,7 +347,7 @@ try{
     '--studio','--execute','--write','--hub',origin,'--session',session,'--test-receipts',base]}))
   const read=()=>attached.callTool({name:'maverick_ide.capabilities',arguments:{}})
   assert.ok(!(await read()).isError)
-  await controlRoom(attached,url)
+  if(!portable)await controlRoom(attached,url)
   const {active}=await request('list')
   await request('close',{session,confirmation:JSON.stringify(active.tabs)})
   assert.ok((await read()).isError)
@@ -350,12 +356,15 @@ try{
 
 const evidence=fs.readFileSync(path.join(base,'tool-usage.jsonl'),'utf8').trim().split('\n').map(line=>JSON.parse(line))
 const inventory=JSON.parse(fs.readFileSync('docs/mcp-inventory.json'))
-for(const tool of inventory.tools)assert.ok(evidence.some(e=>e.test&&e.id===tool.name&&e.success),tool.name)
-console.log('PASS SDK client executed all',inventory.tools.length,'inventory tools')
+const localOnly=new Set(['import_cinematic','playtest','control_room'].map(id=>'maverick_ide.'+id))
+const expectedTools=inventory.tools.filter(tool=>!portable||!localOnly.has(tool.name))
+for(const tool of expectedTools)assert.ok(evidence.some(e=>e.test&&e.id===tool.name&&e.success),tool.name)
+console.log('PASS SDK client executed',expectedTools.length,'inventory tools')
 
 const skills=fs.readFileSync(path.join(base,'skill-usage.jsonl'),'utf8').trim().split('\n').map(line=>JSON.parse(line))
-assert.equal(skills.length,inventory.skills.length)
-for(const skill of inventory.skills){
+const expectedSkills=inventory.skills.filter(skill=>!portable||skill.name!=='maverick_ide.skill.graybox-playtest')
+assert.equal(skills.length,expectedSkills.length)
+for(const skill of expectedSkills){
   const receipt=skills.find(item=>item.id===skill.name)
   assert.ok(receipt?.test&&receipt.success)
   assert.equal(receipt.sha256,skill.sha256)

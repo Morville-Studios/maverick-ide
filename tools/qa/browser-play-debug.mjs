@@ -24,7 +24,7 @@ await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
 fs.mkdirSync('.artifacts',{recursive:true});
 let browser
 try {
-  browser=await browserSession(editorBrowser,false,{software:true,url:'http://127.0.0.1:'+server.address().port+'/code-studio.html'})
+  browser=await browserSession(editorBrowser,false,{url:'http://127.0.0.1:'+server.address().port+'/code-studio.html'})
   const {socket}=browser
   for (let i=0;i<100;i++) {
     const ready=await new Promise(resolve=>{

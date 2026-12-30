@@ -4,7 +4,7 @@ Use a clean IDE install, Node 22.12+ and Chrome or Edge. Set `CHROME_BIN` to the
 
 ## Studio smoke tests
 
-Run `npm run test:studios` from the IDE root for the [CI workflow](../../.github/workflows/ci.yml). To isolate failures select names, for example `npm run test:studios -- ac2 ac3 code`. Each script creates a disposable fixture or opens the standalone folder workflow. Browser checks use a private headless session on a dynamic port. There is no prerequisite browser tab, engine checkout, globally installed CLI or prebuilt tutorial copy.
+Run `npm run test:studios` locally from the IDE root as part of [release verification](../../README.md#verify). To isolate failures select names, for example `npm run test:studios -- ac2 ac3 code`. Each script creates a disposable fixture or opens the standalone folder workflow. Browser checks use a private headless session on a dynamic port. There is no prerequisite browser tab, engine checkout, globally installed CLI or prebuilt tutorial copy.
 
 | Name | Fixture and observation |
 |---|---|

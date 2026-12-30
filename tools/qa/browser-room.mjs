@@ -164,7 +164,7 @@ async function reviewFixtureRights(url){
 const origin=server=>'http://127.0.0.1:'+server.httpServer.address().port
 try{
   dev=await openGame(root)
-  browser=await browserSession(process.env.EDGE??editorBrowser,false,{software:true})
+  browser=await browserSession(process.env.EDGE??editorBrowser)
   socket=browser.socket
   const {profile}=browser
   socket.onmessage=event=>{

@@ -36,7 +36,7 @@ const server = http.createServer((request, response) => {
 let browser
 try {
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  browser=await browserSession(editorBrowser,false,{software:true,flags:['--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']})
+  browser=await browserSession(editorBrowser,false,{flags:['--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']})
   const {socket}=browser
 let serial = 0;
 const pending = new Map(), errors = [];

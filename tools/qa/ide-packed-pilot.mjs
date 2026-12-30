@@ -1,6 +1,6 @@
 import {temporaryScope} from './temporary.mjs'
 import {gameBuildConfig} from '../editor/game-build-template.mjs'
-import {installRuntime} from './journey-runtime.mjs'
+import {installRuntime,npm} from './journey-runtime.mjs'
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -37,9 +37,13 @@ assert.equal(checked.index.schemaVersion, pilot === 'management' ? 6 : 5);
 {
   installRuntime(root)
   assert.ok(!fs.existsSync(path.join(root,'tools/editor')))
-  // The Node 20 CI job needs the built-in WebSocket client enabled for DevTools.
-  const flags = typeof WebSocket === 'undefined' ? ['--experimental-websocket'] : [];
-  execFileSync(process.execPath, [...flags, 'tools/qa/browser-editor-journey.mjs', root], { cwd: repo, stdio: 'inherit' });
+  if(process.env.MAVERICK_QA_PORTABLE==='1'){
+    npm(['run','build'],root)
+    assert.ok(fs.existsSync(path.join(root,'dist/index.html')))
+  }else{
+    const flags = typeof WebSocket === 'undefined' ? ['--experimental-websocket'] : [];
+    execFileSync(process.execPath, [...flags, 'tools/qa/browser-editor-journey.mjs', root], { cwd: repo, stdio: 'inherit' });
+  }
 }
 console.log(JSON.stringify({ pilot, root, resources: checked.index.resources.length }, null, 2));
 } finally { temporary.dispose() }

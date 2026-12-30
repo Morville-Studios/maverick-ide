@@ -131,6 +131,8 @@ function assertCliParity(rendered) {
       const split = content.lastIndexOf('\n## ' + heading + '\n');
       assert.ok(split > 0 && content.slice(split).includes('src/game/InputPreset.ts'));
       if (file.path === 'AGENTS.md') {
+        assert.match(content, /Mandatory local verification and hosted CI/);
+        assert.match(content, /Husky pre-commit/);
         const checks = content.slice(split);
         assert.match(checks, /AI-GUIDE\.md#morville-consumer-capability-brief/);
         assert.match(checks, /Avatarium manifest and physics sidecars/);

@@ -1,12 +1,6 @@
-import {browserSession as launch} from '../browser-session.mjs'
+export {browserSession} from '../browser-session.mjs'
 import {Server} from 'node:http'
 import {setTimeout as wait} from 'node:timers/promises'
-
-// Only trusted, disposable graphics fixtures may opt into software WebGL.
-export function browserSession(binary,ff=false,{software=false,flags=[],...options}={}){
-  return launch(binary,ff,{...options,flags:software?
-    [...flags,'--use-angle=swiftshader','--enable-unsafe-swiftshader']:flags})
-}
 
 // Try every cleanup even if an earlier one fails. A plain HTTP server closes
 // via a callback, while Vite, the hub and browser sessions return promises.
