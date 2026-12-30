@@ -28,6 +28,8 @@ function studios(root,projectId,engine,tabs,control){
     },
     load(id){
       const file=path.resolve(id.split('?')[0])
+      if(file===path.join(local,'room-budgets.mjs')&&!engine.manifest.exports?.['./analysis'])
+        return 'export const previewBudgets=undefined'
       if(path.dirname(file)===local&&assets.has(path.basename(file))&&/\.m?js$/.test(file))return source(path.basename(file))
     },
     configureServer(server){
@@ -103,6 +105,7 @@ export async function openGame(directory,{port=0,open=false,tabs,control}={}){
   // A late cinematic import can invalidate the viewport's shared renderer state
   // when Vite reoptimizes an already open Room Studio session.
   const optimizeDeps = room ? {include:['three','three/examples/jsm/utils/BufferGeometryUtils.js',
+    ...(engine.manifest.exports?.['./analysis']?['@morvillestudios/maverick/analysis']:[]),
     '@morvillestudios/maverick/render3d',
     '@morvillestudios/maverick/production','@morvillestudios/maverick/cinematic']} : {}
   const server=await createServer({root,configFile:false,plugins,optimizeDeps,logLevel:'error',
@@ -145,8 +148,11 @@ export async function openHub({open=false,settings}={}){
     }}],
     server:{host:'127.0.0.1',port:0,cors:false,headers:{'X-Frame-Options':'DENY'},open:open?'/projects.html':false}
   })
-  await app.listen()
-  return {httpServer:app.httpServer,async close(){await hub.close();await app.close()}}
+  async function close(){
+    try{await hub.close()}finally{await app.close()}
+  }
+  try{await app.listen();return {httpServer:app.httpServer,close}}
+  catch(error){await close();throw error}
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){

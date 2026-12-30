@@ -1,23 +1,7 @@
-import { openManagedProject } from './managed-project.mjs';
+import { readProjectFile, sha256, base64, openManagedProject } from './managed-project.mjs';
 
 const validId = /^[a-z][a-z0-9-]*$/;
 function fail(message) { throw new Error(message); }
-async function fileAt(directory, relative) {
-  let current = directory;
-  const parts = relative.split('/');
-  for (const part of parts.slice(0, -1)) current = await current.getDirectoryHandle(part);
-  return (await current.getFileHandle(parts.at(-1))).getFile();
-}
-async function sha256(bytes) {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  return [...digest].map(byte => byte.toString(16).padStart(2, '0')).join('');
-}
-function base64(source) {
-  const bytes = new TextEncoder().encode(source);
-  let binary = '';
-  for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-  return btoa(binary);
-}
 
 export async function openObjectProject(directory) {
   const project = await openManagedProject(directory);
@@ -28,7 +12,7 @@ export async function openObjectProject(directory) {
 export async function readObjectFootprint(project, id) {
   const item = project.index.resources.find(resource => resource.kind === 'object' && resource.id === id && resource.format === 'maverick-object-v1');
   if (!item?.data) fail(`Unknown managed footprint: ${id}`);
-  const bytes = await (await fileAt(project.directory, item.data)).arrayBuffer();
+  const bytes = await (await readProjectFile(project.directory, item.data)).arrayBuffer();
   const data = JSON.parse(new TextDecoder().decode(bytes));
   if (data.schemaVersion !== 1 || data.id !== id || !Array.isArray(data.footprint)) fail(`Invalid managed footprint: ${id}`);
   project.objectRevisions ??= new Map();
@@ -55,5 +39,5 @@ export function createObjectFootprintBundle(project, id, data) {
   const index = { ...project.index, resources: project.index.resources.map(resource => resource === item
     ? { ...resource, format: 'maverick-object-v1', data: relative } : resource) };
   return { schemaVersion: 2, expectedRevision: project.revision, expectedFiles: { [relative]: expected }, index,
-    writes: [{ path: relative, contentBase64: base64(JSON.stringify(data, null, 2) + '\n') }], deletes: [] };
+    writes: [{ path: relative, contentBase64: base64(new TextEncoder().encode(JSON.stringify(data, null, 2) + '\n')) }], deletes: [] };
 }

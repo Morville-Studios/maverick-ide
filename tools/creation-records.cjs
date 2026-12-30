@@ -40,7 +40,7 @@ function assets(root){
     }
   }
   if(!room)return indexed.concat([...files.values()])
-  for(const asset of room.assets??[])track('model',asset.sha256,{actors:room.actors.filter(a=>a.asset===asset.id).map(a=>a.id)})
+  for(const asset of room.assets??[])track('model',asset.sha256,{actors:room.actors.filter(a=>a.asset===asset.id).map(a=>a.id).sort()})
   const streams=readOptional(root,'tools/room-streams.json')
   const portraits=readOptional(root,'tools/room-portraits.json')
   for(const actor of room.actors??[]){
@@ -66,6 +66,13 @@ function fingerprint(root,key,available=assets(root)){
 }
 function records(root,state,input,receipt,text){
   const {operation}=input
+  if(operation==='creativeReview'){
+    if(!['accepted','changes requested'].includes(input.decision))throw Error('Choose a creative decision.')
+    const review={...receipt,decision:input.decision,reviewer:text(input.reviewer,160)}
+    for(const key of ['studio','standalone','appearance','motion','framing','controls','recovery'])review[key]=text(input[key],1000)
+    state.creativeReview=review
+    return
+  }
   if(operation==='retireAsset'){
     const previous=state.assets.find(a=>a.key===input.key)
     if(!previous||previous.sha256!==input.sha256||assets(root).some(a=>a.key===input.key))throw Error('Only an unreferenced asset record can be retired.')
@@ -86,7 +93,13 @@ function records(root,state,input,receipt,text){
     if(current.sha256!==input.sha256)throw Error('Asset changed. Review its new digest.')
     if(operation==='approveAsset'){
       if(!previous||previous.status||previous.sha256!==current.sha256)throw Error('Record current asset rights first.')
-      previous.approval={...receipt,reason:text(input.reason)}
+      const scope=input.scope??'local'
+      if(!['local','distribution'].includes(scope))throw Error('Choose a permitted use.')
+      previous.approval={...receipt,scope,reason:text(input.reason)}
+      if(scope==='distribution'){
+        previous.approval.evidence=text(input.evidence,1000)
+        previous.approval.attribution=text(input.attribution,1000)
+      }
       return
     }
     const entry={...current,...receipt}
@@ -100,7 +113,7 @@ function records(root,state,input,receipt,text){
       !['pc','headset'].includes(device))throw Error('Select the tested device, profile and resolution.')
     if(device==='headset'&&input.worn!==true)throw Error('Record headset evidence only after wearing the headset.')
     const entry={...receipt,profile,resolution,device,worn:device==='headset'}
-    for(const key of ['hardware','build','scene','observations'])entry[key]=text(input[key],1000)
+    for(const key of ['hardware','build','scene','actions','report','observations'])entry[key]=text(input[key],1000)
     state.measurements??=[]
     state.measurements.push(entry)
     return

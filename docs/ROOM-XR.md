@@ -1,0 +1,21 @@
+# Room VR recovery and rollout
+
+On HTTPS or localhost, choose **Enter VR** after closing the game menu. Use either thumbstick to move, either trigger to jump and the headset menu to exit. Center the sticks and release the triggers after an overlay. A partial overlay keeps both eyes drawing while simulation pauses. Fully hidden sessions may stop drawing. Desktop play and re-entry use the same game state and checkpoint. Denial or a tracking timeout restores the entry button. For a lost graphics device, press R on desktop to recover before retrying.
+
+## Engine decision, 29 December 2026
+
+The [npm package](https://www.npmjs.com/package/@morvillestudios/maverick), IDE lock and generated projects are on **1.2.1**. Registry versions end at 1.2.1. Its installed `@morvillestudios/maverick/xr` exports include `createHeadset` and `attachXRInput` and lack `supportsVR3D` and `startXRSession3D`. The [changelog](https://github.com/Morville-Studios/maverick/blob/master/CHANGELOG.md) describes development work. The [session guide](https://github.com/Morville-Studios/maverick/blob/master/docs/XR-SESSION.md), [Signal Run](https://github.com/Morville-Studios/maverick/blob/master/examples/spatial/signal-run/room-vr.js) and [Town](https://github.com/Morville-Studios/maverick/blob/master/examples/spatial/town/main.js) were reviewed in the read-only engine checkout.
+
+Keep 1.2.1 until the shared API ships. This preserves the existing MIT engine, Three 0.180.0, Node compatibility and standalone builds. The production audit reported zero known vulnerabilities. No separate successor, formal support window or published XR fix was identified. A checkout dependency would break npm-only delivery. Another XR framework would add a second renderer integration and require new licensing, security and maintenance review.
+
+The wizard selects one adapter at generation time. On 1.2.1 the isolated compatibility code handles permission, reference space, scheduling and loss recovery around the public headset. With all four exports, the generated game delegates these tasks to Maverick. Room supplies the camera rig, controls, cue texture, shading, scale, desktop pause and resume. The shared manager owns the returned headset. Game resources follow the session abort signal. Previously generated files and project pins are never rewritten.
+
+## Release gate and verification
+
+On 29 December the 1.2.1 standalone Signal Run ZIP and preview passed desktop play. The exported build passed simulated WebXR checks covering Enter VR button hit testing at 360 × 480 and 1280 × 720, denied permission, setup failure, first and later tracking stalls, two-eye rendering during overlays, held-stick suppression and controller-only completion across exit and re-entry at checkpoint three. The test also checked page teardown and a desktop launch without XR. Unit tests covered a replaced canvas during permission and context loss without another frame. All 13 independent starter variants built and played. These results establish functional behavior on this browser. They do not measure headset performance or the impact of a future dependency upgrade.
+
+For the next published engine candidate, follow these steps.
+
+1. Check `npm view @morvillestudios/maverick dist-tags versions --prefer-online` and inspect the published declarations and all four runtime exports. Update IDE, lock, wizard and managed fixture pins together. Check version-specific bundle rules and compare largest chunk, total JS and gzip with 1.2.1. Revert these pins and corresponding rules together if verification regresses.
+2. Run `npm test` and `npm run verify:room`. Verify the exported game uses the named manager imports and has no private XR frame loop. The callback unit test uses a double. Until publication, browser evidence covers only the 1.2.1 compatibility path. Repeat the standalone starter, player and wizard checks with the release candidate.
+3. **Physical PICO 4 remains open.** Serve the exported game over HTTPS. Record device firmware, browser, build and measured frame cadence. Verify the button fits, deny then retry, inspect both eyes and cue legibility, use both sticks and triggers, open and dismiss system UI while holding a stick, exit at checkpoint three, re-enter and finish. Check comfort and desktop fallback. Record results separately from simulated WebXR.

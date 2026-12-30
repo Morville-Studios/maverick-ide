@@ -1,24 +1,10 @@
-import { openManagedProject, createSceneOperation } from './managed-project.mjs';
+import { readProjectFile, sha256, base64, openManagedProject, createSceneOperation } from './managed-project.mjs';
 import { ManagedTileMap } from '@morvillestudios/maverick';
 import { validateTerrainRules } from './map-terrain.mjs';
 
 const MAP_ROOT = 'src/content/maps/';
 const idPattern = /^[a-z][a-z0-9-]*$/;
 function fail(message) { throw new Error(message); }
-async function fileAt(directory, relative) {
-  const parts = relative.split('/'); let current = directory;
-  for (const part of parts.slice(0, -1)) current = await current.getDirectoryHandle(part);
-  return (await current.getFileHandle(parts.at(-1))).getFile();
-}
-async function sha256(bytes) {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  return [...digest].map(byte => byte.toString(16).padStart(2, '0')).join('');
-}
-function base64(source) {
-  const bytes = new TextEncoder().encode(source); let binary = '';
-  for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-  return btoa(binary);
-}
 function requireV3(project) {
   if (project.index.schemaVersion < 3) fail('Managed maps require project schema v3 or later. Run upgrade:project preview and apply first.');
   if (!/^[a-f0-9]{64}$/.test(project.revision)) fail('Invalid project revision; reopen the project.');
@@ -33,7 +19,7 @@ export async function openMapProject(directory) {
 export async function readManagedMap(project, id) {
   const item = project.index.resources.find(resource => resource.kind === 'map' && resource.id === id && ['maverick-map-v1', 'maverick-map-v2'].includes(resource.format));
   if (!item) fail(`Unknown managed map: ${id}`);
-  const bytes = await (await fileAt(project.directory, item.data)).arrayBuffer();
+  const bytes = await (await readProjectFile(project.directory, item.data)).arrayBuffer();
   let data;
   try { data = JSON.parse(new TextDecoder().decode(bytes)); }
   catch (error) { fail(`map:${id}: invalid JSON in ${item.data}: ${error.message}`); }
@@ -56,7 +42,7 @@ export function createMapSaveBundle(project, data) {
   if (existing && !/^[a-f0-9]{64}$/.test(expected ?? '')) fail(`Map ${data.id} must be reopened before export.`);
   const index = { ...project.index, resources: existing ? project.index.resources.map(item => item === existing ? { ...item, format } : item) : [...project.index.resources, { kind: 'map', id: data.id, format, data: relative }] };
   return { schemaVersion: 2, expectedRevision: project.revision, expectedFiles: { [relative]: expected }, index,
-    writes: [{ path: relative, contentBase64: base64(JSON.stringify(data, null, 2) + '\n') }], deletes: [] };
+    writes: [{ path: relative, contentBase64: base64(new TextEncoder().encode(JSON.stringify(data, null, 2) + '\n')) }], deletes: [] };
 }
 
 /** The scene index owns the association; SceneSerializer v1 object data stays unchanged. */

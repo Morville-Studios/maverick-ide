@@ -4,7 +4,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { renderWizardProject } from '../editor/project-wizard-files.mjs';
 
-const flags = ['project-id', 'width', 'height', 'template', 'renderer', 'input-preset', 'startup-scene', 'base-path', 'profile', 'backend', 'resolution', 'save-policy', 'device-score', 'delivery', 'max-high', 'max-shadows', 'actor-collisions', 'requirements', 'portraits', 'static-detail','character-streaming'];
+const flags = ['room-vr','project-id', 'width', 'height', 'template', 'renderer', 'input-preset', 'startup-scene', 'base-path', 'profile', 'backend', 'resolution', 'save-policy', 'device-score', 'delivery', 'max-high', 'max-shadows', 'actor-collisions', 'requirements', 'portraits', 'static-detail','character-streaming'];
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: Object.fromEntries(flags.map(name => [name, { type: 'string' }])),
@@ -17,7 +17,7 @@ const rendered = renderWizardProject(manifest, {
   projectName, projectId: values['project-id'] ?? projectName,
   width: Number(values.width ?? 640), height: Number(values.height ?? 360),
   resolution:values.resolution,savePolicy:values['save-policy'],
-  characterStreaming:values['character-streaming']==='true',staticDetail:values['static-detail']==='true',delivery:values.delivery==='true',deviceScore:values['device-score']==='true',
+  roomVR:values['room-vr']==='true',characterStreaming:values['character-streaming']==='true',staticDetail:values['static-detail']==='true',delivery:values.delivery==='true',deviceScore:values['device-score']==='true',
   requirements:values.requirements && JSON.parse(values.requirements), portraits:values.portraits && JSON.parse(values.portraits),
   maxHigh:Number(values['max-high']??2),maxShadows:Number(values['max-shadows']??4),actorCollisions:values['actor-collisions']==='true',
   backend: values.backend, profile: values.profile, renderer: values.renderer, template: values.template, inputPreset: values['input-preset'],

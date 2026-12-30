@@ -22,9 +22,9 @@ output{color:#ffcc85}pre,output{white-space:pre-wrap;overflow-wrap:anywhere}#sta
 <h2>Action sequence</h2><div id="actions"></div>
 <label>One action per line<textarea rows="5" id="sequence"></textarea></label>
 <label>Expected fields as JSON<textarea rows="3" id="expected">{}</textarea></label>
-<button id="reset">Reset</button><button id="step">Step</button><button id="run">Resume</button><button id="pause">Pause</button>
+<button id="reset">Reset</button><button id="step">Step</button><button id="run">Resume</button><button id="pause">Pause</button><button id="cancel">Cancel</button>
 </section>
-<section><h2>Inspection</h2><pre id="state"></pre>
+<section><h2>Inspection</h2><p>Reset starts a fresh session. Pause keeps the displayed tick. Cancel discards the run. A blocked step consumes no input. Inspect the last completed phase on failure.</p><pre id="state"></pre>
 <label>New scenario ID<input id="name" placeholder="gate-check"></label>
 <button id="save">Save named test</button>
 <label>Recorded tests<select id="saved"></select></label><button id="replay">Replay</button>

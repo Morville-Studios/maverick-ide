@@ -4,7 +4,7 @@ import {createHash,randomUUID} from 'node:crypto'
 
 const excluded=new Set(['node_modules','dist','.git','.artifacts'])
 const generated=new Set(['vite.config.cjs','src/main.ts','src/game/MyGame.ts',
-  'src/game/PlayerOptions.ts','tools/room-entry.js','src/generated/registerProject.ts'])
+  'src/game/PlayerOptions.ts','src/game/Startup.ts','tools/room-entry.js','src/generated/registerProject.ts'])
 const indexName='maverick.project.json'
 const marker='.maverick-copy-in-progress'
 const describe=file=>fs.lstatSync(file)
@@ -46,8 +46,11 @@ function rewrite(data,key,id,next){
     return JSON.stringify(index,null,2)+'\n'
   }
   if(!generated.has(key))return data
-  return data.toString().replace(/(\b(?:storageKey|gameId)\s*:\s*|\bnew\s+SaveManager\(\s*)(['"])([^'"\r\n]+)\2/g,
+  return data.toString().replace(/(\b(?:storageKey|gameId|compatibility)\s*:\s*|\bconst (?:storageKey|compatibility)\s*=\s*|\bnew\s+SaveManager\(\s*)(['"])([^'"\r\n]+)\2/g,
     (match,prefix,quote,value)=>{
+      if(prefix.includes('compatibility') &&
+         (!['vite.config.cjs','src/game/Startup.ts'].includes(key)||value!==id+'-progress-v3'))return match
+      if(prefix.includes('compatibility'))return prefix+quote+next+'-progress-v3'+quote
       if(value!==id&&!(value===id+'-room'&&key==='tools/room-entry.js'))return match
       return prefix+quote+next+value.slice(id.length)+quote
     })

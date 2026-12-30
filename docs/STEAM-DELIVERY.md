@@ -1,4 +1,6 @@
-# Steam delivery and Steamworks integration (planned)
+# Steam delivery and Steamworks integration
+
+Scheduled for [Maverick IDE 0.20.0](ROADMAP.md#0200-steam-delivery-and-steamworks) following desktop delivery in 0.19.0.
 
 Owner direction, 25 December 2026. Follow-on IDE milestone after the web creation and desktop delivery work, separate from core Maverick engine parity. Steam is an explicit supported *target to build toward*, not a claim of existing Valve approval. The IDE owns the Steam authoring/configuration/validation and export tools. Keep the engine browser-first and independent of Steam, Electron, IDE, or a partner account. For games opting into Steamworks, propose a versioned optional native-host bridge/plugin; validate architecture and SDK licensing before choosing packaging or dependency. The bridge ships with a Steam game, not only in the developer's IDE; ordinary web builds use a browser-safe provider or disabled capability. Do not expose arbitrary native calls or partner credentials to browser code.
 

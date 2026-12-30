@@ -3,6 +3,7 @@ import {fileURLToPath} from 'node:url'
 
 // Keep individual probes reproducible and run browser processes serially.
 const probes={
+  cleanup:'browser-cleanup',
   ac1:'browser-ac1-smoke',
   ac2:'browser-ac2-smoke',
   ac3:'browser-ac3-smoke',

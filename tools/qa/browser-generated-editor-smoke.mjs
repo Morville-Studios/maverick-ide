@@ -1,3 +1,4 @@
+import {examples} from '../editor/engine-examples.mjs'
 import assert from 'node:assert/strict';
 import {studioCheck,navigate} from './serve-ide-smoke.mjs'
 
@@ -29,12 +30,13 @@ await studioCheck('hosted',async ({origin,socket})=>{
   await navigate(send,origin+'/tools/editor/engine-guide.html');
   const guide = await send('Runtime.evaluate',{awaitPromise:true,expression: `(async () => {
     for(let i=0;i<150&&!document.querySelector('#results details');i++)await new Promise(r=>setTimeout(r,100))
-    if(document.querySelectorAll('#examples details').length!==9)throw Error('Missing typed game examples')
+    if(document.querySelectorAll('#examples details').length!==${examples.length})throw Error('Missing typed game examples')
     const search=document.querySelector('#search')
     search.value='createGraphicsSession3D'
     search.dispatchEvent(new Event('input'))
     return document.querySelector('#results').textContent
   })()`, returnByValue:true})
+  if(guide.result.exceptionDetails)throw Error(guide.result.exceptionDetails.exception.description)
   assert.match(guide.result.result.value,/createGraphicsSession3D.*@morvillestudios\/maverick\/production/)
   async function localFile(selector,data,action) {
     const evaluation=await send('Runtime.evaluate',{awaitPromise:true,returnByValue:true,expression:`(async()=>{

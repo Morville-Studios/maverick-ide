@@ -1,3 +1,7 @@
+import {after as afterFixtures} from 'node:test'
+import {temporaryScope} from '../../qa/temporary.mjs'
+const testFixtures=temporaryScope()
+afterFixtures(testFixtures.dispose)
 import test from 'node:test';
 import {crc32} from 'node:zlib';
 import { runInNewContext } from 'node:vm';
@@ -60,7 +64,7 @@ test('production chunk layout follows Room changes after project creation', t =>
 });
 
 function temp(t) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'maverick-wizard-'));
+  const root = testFixtures.directory(path.join(os.tmpdir(), 'maverick-wizard-'));
   t.after(() => {
     const safe = path.resolve(root).startsWith(path.resolve(os.tmpdir()) + path.sep);
     if (!safe) throw new Error(`Refusing to remove unexpected temp path: ${root}`);
@@ -279,7 +283,7 @@ test('production plugin refuses editor, playtest and MCP code in the rendered gr
 test('standalone build checks public files and handler references outside the module graph',()=>{
   const [plugin]=runInNewContext(gameBuildConfig(),{module:{},require}).plugins
   fs.mkdirSync('.artifacts',{recursive:true})
-  const dir=fs.mkdtempSync(path.resolve('.artifacts/public-check-'))
+  const dir=testFixtures.directory(path.resolve('.artifacts/public-check-'))
   fs.writeFileSync(path.join(dir,'index.html'),'<main>Play</main>')
   plugin.writeBundle({dir})
   fs.writeFileSync(path.join(dir,'config.json'),JSON.stringify({url:'/__maverick/ide/scenario'}))
@@ -287,4 +291,19 @@ test('standalone build checks public files and handler references outside the mo
   fs.writeFileSync(path.join(dir,'config.json'),'{}')
   fs.writeFileSync(path.join(dir,'playtest.mjs'),'export const contract={}')
   assert.throws(()=>plugin.writeBundle({dir}),/Development-only file/)
+})
+
+test('Room VR emits the installed headset integration only on opt-in',()=>{
+  const base={template:'room',projectName:'test-room',projectId:'test-room',width:640,height:360}
+  const files=options=>new Map(renderWizardProject(manifest,options).files.map(f=>[f.path,Buffer.from(f.bytes).toString()]))
+  const desktop=files(base),vr=files({...base,roomVR:true})
+  assert.equal(desktop.has('tools/room-vr.js'),false)
+  assert.doesNotMatch(desktop.get('tools/room-entry.js'),/mountRoomVR|immersive/)
+  assert.match(vr.get('tools/room-entry.js'),/mountRoomVR/)
+  assert.match(vr.get('tools/room-entry.js'),/height:100vh;height:100dvh/)
+  assert.match(vr.get('index.html'),/height:100vh;height:min\(100dvh/)
+  assert.match(vr.get('tools/room-vr.js'),/@morvillestudios\/maverick\/xr/)
+  assert.equal(vr.get('package.json'),desktop.get('package.json'))
+  assert.throws(()=>files({...base,template:'blank',roomVR:true}),/Room starter/)
+  assert.throws(()=>files({...base,roomVR:'yes'}),/Invalid player option/)
 })

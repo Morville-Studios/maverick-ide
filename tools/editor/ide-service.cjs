@@ -102,7 +102,10 @@ function maverickIdeService() {
             return send(response, 200, await require('../portraits.cjs').portraitRequest(root, await body(request)));
           }
           if (pathname === '/__maverick/ide/scenario') {
-            return send(response, 200, require('../scenario-service.cjs').scenarioService(root, await body(request)));
+            const abort = new AbortController();
+            response.once('close', () => abort.abort());
+            const result = await require('../scenario-service.cjs').scenarioService(root, await body(request), abort.signal);
+            return send(response, 200, result);
           }
           if (pathname === '/__maverick/ide/review') {
             const input = await body(request);

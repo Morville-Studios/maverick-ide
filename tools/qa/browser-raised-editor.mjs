@@ -1,3 +1,5 @@
+import {browserSession,closeResources} from './browser-session.mjs'
+import {editorBrowser} from './editor-browser.mjs'
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,10 +12,9 @@ if (!root.includes(`${path.sep}.artifacts${path.sep}`) || !fs.existsSync(path.jo
 const require = createRequire(import.meta.url);
 const { applyOperation, validate } = require('../../packages/create-maverick/lib/project.cjs');
 
-const target = await (await fetch('http://127.0.0.1:9233/json/new?http://localhost:5173/tools/editor/map-studio.html', { method: 'PUT' })).json();
-if (!target.webSocketDebuggerUrl) throw new Error('Could not create Maverick browser tab.');
-const socket = new WebSocket(target.webSocketDebuggerUrl);
-await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+const browser=await browserSession(editorBrowser)
+try {
+const {socket}=browser
 let serial = 0;
 const pending = new Map(), errors = [];
 socket.onmessage = event => {
@@ -178,7 +179,7 @@ const reopenedObject = await evaluate(`(async () => {
   for (let i = 0; i < 60 && !document.getElementById('objects').value; i++) await new Promise(resolve => setTimeout(resolve, 100));
   return JSON.parse(document.getElementById('data-preview').textContent).footprint;
 })()`);
-socket.close();
+
 assert.equal(sceneResult.scene, 'iso-scene');
 assert.deepEqual(sceneResult.placement, ['1', '0', '1']);
 assert.match(sceneResult.projection, /World anchor \(352\.0, 24\.0\) · Canvas screen/);
@@ -194,3 +195,5 @@ assert.deepEqual(reopenedObject.find(cell => cell.dx === 0 && cell.dy === 1), { 
 delete objectResult.bundle;
 assert.deepEqual(errors, []);
 console.log(JSON.stringify({ mapResult, coordinates, savedMap: { step: savedMap.elevationStepPixels, height: savedMap.elevationSteps[1] }, reopenedMap, sceneResult, objectResult, reopenedObject, errors }, null, 2));
+
+} finally { await closeResources(browser) }

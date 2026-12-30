@@ -46,5 +46,5 @@ export async function controlRoom(client,url){
     await drive('inspect','released',true)
     assert.deepEqual(errors,[])
     console.log('PASS shared Room Studio playback, consent, stale, duplicate, dirty and revoked controls')
-  }finally{browser.close()}
+  }finally{await browser.close()}
 }

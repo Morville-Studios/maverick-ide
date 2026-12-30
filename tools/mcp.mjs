@@ -38,7 +38,7 @@ serveStdio(()=>{
       if(!response.ok||!(await response.json()).id)throw Error()
     }catch{
       revoked=true
-      session.close()
+      await session.close()
       throw Error('Project closed or hub unavailable. Start a new authorized session.')
     }
   }
@@ -51,7 +51,7 @@ serveStdio(()=>{
     return result
   }
   const session=registry({root,cast,cinematic,control:values.studio?control:undefined,playtest:values.playtest,create,checkGrant,recordSkill,write:values.write,execute:values.execute,output})
-  const version='0.17.0'
+  const version='0.18.0'
   const receipts=values['test-receipts']??path.join(os.homedir(),'.maverick-ide')
   fs.mkdirSync(receipts,{recursive:true})
   function recordSkill(receipt){
@@ -86,6 +86,6 @@ serveStdio(()=>{
   })
   const watch=values.hub?setInterval(()=>checkGrant().catch(()=>clearInterval(watch)),2000):undefined
   watch?.unref()
-  server.onclose=()=>{clearInterval(watch);session.close()}
+  server.onclose=()=>{clearInterval(watch);session.close().catch(error=>console.error('Check cleanup failed',error))}
   return server
 })

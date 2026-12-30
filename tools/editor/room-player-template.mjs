@@ -1,35 +1,38 @@
 import {streamSource} from './room-stream-template.mjs'
 // Generated game source. Keep the underlying CLI scaffold intact for parity checks.
 export function roomPlayer(projectId, profile, backend, config, player) {
-  return `import { LoadingSession, mountGameShell, SoundMixer, GameLog, GameLogLevels } from '@morvillestudios/maverick'
-${player ? "import { playerOptions"+(config.resolution!=='high'?', initialResolution':'')+" } from '../src/game/PlayerOptions.ts'" : ''}
+  const vr = config.roomVR
+  return `${vr?"import { mountRoomVR } from './room-vr.js'\n":''}import { LoadingSession, mountGameShell, readGamePreferences, SoundMixer, GameLog, GameLogLevels } from '@morvillestudios/maverick'
+${player ? "import { playerOptions } from '../src/game/PlayerOptions.ts'" : ''}
 import { CharacterQuality3D, CharacterPreparation3D, projectedDetail3D, validatePortrait3D, resolvePortrait3D } from '@morvillestudios/maverick/production'
 import { createGraphicsSession3D, PreviewQuality3D, roomDisplay, prepareRoom, createRoomSimulation } from '@morvillestudios/maverick/production'
 import bindings from './room-portraits.json'${config.characterStreaming?'\n'+streamSource:''}
 import { roomInput } from '../src/game/RoomBehavior.ts'
 
 const host = document.getElementById('game-root')
-host.style.cssText = 'position:relative;width:100vw;height:100dvh;overflow:hidden'
+host.style.cssText = 'position:relative;width:100vw;height:100vh;height:100dvh;overflow:hidden'
 host.replaceChildren()
 const events = new AbortController()
 const keys = new Set()
 const mixer = new SoundMixer(new GameLog('Room', GameLogLevels.warn))
-let paused = false, previous, elapsed = 0, frameId
+${vr?'let immersive = false\n':''}let paused = false, previous, elapsed = 0, frameId
 let game, room, session, display, quality, switching = false, ready = false
 const planner = new CharacterQuality3D()
 const portraitMaps = Object.create(null)
 const portraits = ${JSON.stringify(config.portraits ?? {})}
+const storageKey = '${projectId}-room'
+const preferences = readGamePreferences(storageKey)
+quality = PreviewQuality3D.fromProfile(preferences?.profile ?? '${profile}')
 const shell = mountGameShell(host, {
   ${player?'...playerOptions().shell,':''}
   title: document.title, shading: 'original', brightness: 100, shadows: true,
-  storageKey: '${projectId}-room', backend: '${backend}', profile: '${profile}', independentResolution: true,
+  storageKey, backend: '${backend}', profile: '${profile}', initialResolution: '${config.resolution}', independentResolution: true,
   onMenuChange(open) { paused = open; keys.clear(); previous = undefined },
   onSettings(settings) {
     for (const bus of ['master','sfx','music']) mixer.setBusVolume(bus, settings[bus])
     if (ready) applySettings()
   }
 })
-${config.resolution!=='high'?"initialResolution(host, '"+projectId+"-room')":''}
 const surface = shell.surface
 const message = document.createElement('output')
 message.id = 'room-backend'
@@ -39,20 +42,20 @@ const loading = new LoadingSession({target:surface})
 const resize = new ResizeObserver(resizeView)
 resize.observe(surface)
 
-function resizeView() {
+function resizeView() {${vr?'\n  if (immersive) return':''}
   session?.resize(surface.clientWidth, surface.clientHeight, Math.min(devicePixelRatio, 2) * shell.settings.renderScale)
 }
 function backendForScene() {
-  // Camera-bank shading and particle emitters require WebGL2.
+  ${vr?"return 'webgl2'":`// Camera-bank shading and particle emitters require WebGL2.
   return Object.keys(portraits).length || room.shading || room.particles?.length || shell.settings.shading !== 'original'
-    ? 'webgl2' : shell.settings.backend
+    ? 'webgl2' : shell.settings.backend`}
 }
 function describeBackend() {
   const {actual,reason} = session.info
   message.textContent = actual + (reason ? ' · '+reason : '') +
-    (backendForScene() !== shell.settings.backend ? ' · Room effects require WebGL2' : '')
+    (actual !== 'webgl2' && backendForScene() === 'webgl2' ? ' · ${vr?'Room VR requires':'Room effects require'} WebGL2' : '')
 }
-async function applySettings(recover = false) {
+async function applySettings(recover = false) {${vr?'\n  if (immersive) return':''}
   quality = PreviewQuality3D.fromProfile(shell.settings.profile)
   if (switching) return
   const backend = backendForScene()
@@ -83,7 +86,7 @@ function sceneForView() {
   const views = [{camera:scene.camera,width:Math.max(1,surface.clientWidth*devicePixelRatio),height:Math.max(1,surface.clientHeight*devicePixelRatio)}]
   const decisions = planner.plan(game.tick/60,actors.map(actor=>({
     id:actor.id, screen:projectedDetail3D(actor.position,1,views),
-    interactive:room.actors.some(a=>a.id===actor.id && a.control==='player'),
+    interactive:room.actors.some(a=>a.id===actor.id && (a.control==='player'||a.character?.priority==='interactive')),
     castShadow:actor.castShadow
   })),{profile:quality?.settings.level ?? '${profile}', maxHigh:${config.maxHigh}, maxShadows:${config.maxShadows}})
   scene.actors = actors.map((actor,i)=>{
@@ -95,23 +98,23 @@ function sceneForView() {
   return scene
 }
 
-function frame(now) {
-  frameId = requestAnimationFrame(frame)
+function frame(now${vr?', controls, focused = true':''}) {
+  ${vr?'if (!controls) ':''}frameId = requestAnimationFrame(frame)
   if (switching) return
-  if (session.view.status === 'lost') {
+  if (session.view.status === 'lost') {${vr?"\n    if (immersive) throw Error('Graphics lost. Press R to recover.')":''}
     message.textContent = 'Graphics device lost. Press R to recover or choose WebGL2.'
     previous = undefined
     return
   }
   const interval = Math.min(100, now - (previous ?? now))
-  previous = now
-  if (!paused) {
+  previous = ${vr?'focused ? now : undefined':'now'}
+  if (!paused${vr?' && focused':''}) {
     elapsed += interval / 1000
     if (interval > 0) quality?.observe(interval, {hidden:document.hidden})
   }
   const held = code => Number(keys.has(code))
-  while (elapsed >= 1/60) {
-    game.step({x:held('KeyD')-held('KeyA'), z:held('KeyS')-held('KeyW'), jump:keys.has('Space'), run:keys.has('ShiftLeft')})
+  while (${vr?'focused && ':''}elapsed >= 1/60) {
+    game.step(${vr?'controls ?? ':''}{x:held('KeyD')-held('KeyA'), z:held('KeyS')-held('KeyW'), jump:keys.has('Space'), run:keys.has('ShiftLeft')})
     elapsed -= 1/60
   }
   const settings = shell.settings
@@ -123,7 +126,7 @@ function frame(now) {
   }
   const override = scene.camera.kind === 'perspective' && settings.shading !== 'original'
   if (session.info.actual === 'webgpu') session.render(scene)
-  else display.draw(scene, override ? {...room.shading,look:settings.shading} : room.shading, room.particles, game.tick/60)
+  else display.draw(scene, ${vr?'immersive ? undefined : ':''}override ? {...room.shading,look:settings.shading} : room.shading, room.particles, game.tick/60)
 }
 
 async function read(path,signal) {
@@ -135,10 +138,11 @@ loading.run('Room', batch => batch.task('room', async signal => {
   room = await (await read('room.json',signal)).json()
   for(const actor of room.actors) {
     const binding=bindings.actors[actor.id]
-    if(binding?.asset===actor.asset) {
+    const portrait=binding?.asset===actor.asset ? binding.portrait : actor.character?.portrait
+    if(portrait) {
       const {loadMaps}=await import('./portrait-maps.js')
-      await loadMaps(binding.portrait,portraitMaps,location.href,signal)
-      portraits[actor.id]=resolvePortrait3D(binding.portrait,portraitMaps)
+      await loadMaps(portrait,portraitMaps,location.href,signal)
+      portraits[actor.id]=resolvePortrait3D(portrait,portraitMaps)
     }
   }
   game = createRoomSimulation(room,roomInput,{actorCollisions:${config.actorCollisions} && !!room.landscape?.length})
@@ -147,7 +151,8 @@ loading.run('Room', batch => batch.task('room', async signal => {
   session?.dispose()
   const backend = backendForScene()
   try {
-    session = await createGraphicsSession3D(surface,{backend, studio:Boolean(room.shading || room.particles?.length)},signal)
+    session = await createGraphicsSession3D(surface,{backend, studio:Boolean(room.shading || room.particles?.length),
+      prepareCharacterPasses:${vr?'false':'Object.keys(portraits).length > 0'}},signal)
     describeBackend()
   } catch (error) {
     if (signal.aborted || backend !== 'webgpu') throw error
@@ -163,7 +168,6 @@ loading.run('Room', batch => batch.task('room', async signal => {
   }
   const assets = await prepareRoom(models,room,async hash => (await read('models/'+hash+'.glb',signal)).arrayBuffer(),signal)
   try {
-    quality = PreviewQuality3D.fromProfile(shell.settings.profile)
     planner.reset()${config.characterStreaming?'\n    startStreams()':''}
     for (const actor of room.actors) {
       if (Object.hasOwn(portraits,actor.id)) {
@@ -189,7 +193,29 @@ loading.run('Room', batch => batch.task('room', async signal => {
   },options)
   window.addEventListener('keyup',e => keys.delete(e.code),options)
   window.addEventListener('blur',() => keys.clear(),options)
-  frameId = requestAnimationFrame(frame)
+  frameId = requestAnimationFrame(frame)${vr?`
+  mountRoomVR({
+    host,session,signal:events.signal,message,draw:frame,camera:room.world.camera,
+    resetClock:()=>{ previous=undefined },
+    settings:()=>({shading:shell.settings.shading==='original' ? room.shading?.look ?? 'realistic' : shell.settings.shading,
+      scale:Math.min(1,shell.settings.renderScale)}),
+    canEnter:()=>ready && !switching && !paused && session.info.actual==='webgl2' && session.view.status!=='lost',
+    suspend(){
+      immersive=true
+      cancelAnimationFrame(frameId)
+      display.dispose()
+      keys.clear()
+      previous=undefined
+    },
+    resume(){
+      immersive=false
+      keys.clear()
+      previous=undefined
+      resizeView()
+      describeBackend()
+      frameId=requestAnimationFrame(frame)
+    }
+  })`:''}
 }).ready.catch(error => console.error('Room loading',error))
 
 function destroy() {

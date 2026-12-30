@@ -1,23 +1,8 @@
-import { openManagedProject } from './managed-project.mjs';
+import { readProjectFile, sha256, base64, openManagedProject } from './managed-project.mjs';
 
 const root = 'src/content/ui/';
 const validId = value => typeof value === 'string' && /^[a-z][a-z0-9-]*$/.test(value);
 function fail(message) { throw new Error(message); }
-async function fileAt(directory, relative) {
-  let current = directory;
-  const parts = relative.split('/');
-  for (const part of parts.slice(0, -1)) current = await current.getDirectoryHandle(part);
-  return (await current.getFileHandle(parts.at(-1))).getFile();
-}
-async function sha256(bytes) {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  return [...digest].map(byte => byte.toString(16).padStart(2, '0')).join('');
-}
-function base64(bytes) {
-  let binary = '';
-  for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-  return btoa(binary);
-}
 function checkLayout(layout) {
   if (layout?.schemaVersion !== 1 || !validId(layout.id) || !Array.isArray(layout.nodes) || !layout.nodes.length) fail('UI layout needs a lowercase ID and at least one widget.');
   if (layout.modal !== undefined && typeof layout.modal !== 'boolean') fail('UI layout modal must be true or false.');
@@ -50,7 +35,7 @@ export async function readManagedUILayout(project, id) {
   const item = project.index.resources.find(resource => resource.kind === 'ui' && resource.id === id && resource.format === 'maverick-ui-v1');
   if (!item) fail(`Unknown managed UI layout: ${id}`);
   if (!item.data.startsWith(root) || !item.data.endsWith('.ui.json') || item.data.includes('\\') || item.data.split('/').some(part => !part || part === '.' || part === '..')) fail(`Invalid UI data path: ${item.data}`);
-  const bytes = await (await fileAt(project.directory, item.data)).arrayBuffer();
+  const bytes = await (await readProjectFile(project.directory, item.data)).arrayBuffer();
   let layout;
   try { layout = JSON.parse(new TextDecoder().decode(bytes)); }
   catch (error) { fail(`${item.data}: invalid JSON: ${error.message}`); }

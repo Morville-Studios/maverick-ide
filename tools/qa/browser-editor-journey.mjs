@@ -1,11 +1,11 @@
-import { editorBrowser, editorBrowserFlags } from './editor-browser.mjs';
+import {browserSession,closeResources} from './browser-session.mjs'
+import {editorBrowser} from './editor-browser.mjs'
 // Pass a disposable editor-qa starter or a prepared example under .artifacts.
 import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import { setTimeout as wait } from 'node:timers/promises';
 
 
@@ -24,25 +24,10 @@ const {openGame}=await import('../../server.mjs')
 const server=await openGame(project)
 const origin='http://127.0.0.1:'+server.httpServer.address().port+'/tools/editor/'
 fs.mkdirSync('.artifacts',{recursive:true});
-const profile = fs.mkdtempSync(path.resolve('.artifacts/editor-journey-'));
-const child = spawn(editorBrowser, [...editorBrowserFlags, '--remote-debugging-port=0','--user-data-dir='+profile,
-  'http://127.0.0.1:'+server.httpServer.address().port+'/tools/editor/code-studio.html'],{ windowsHide:true,stdio:'ignore' });
-let socket, failure;
-child.on('error',error => { failure=error; });
+let browser
 try {
-  const portFile = path.join(profile,'DevToolsActivePort');
-  for(let i=0;i<100 && !failure && !fs.existsSync(portFile);i++)await wait(100);
-  if(failure)throw failure;
-  const port = parseInt(fs.readFileSync(portFile,'utf8'),10);
-  let target;
-  for (let i=0; i<100 && !target; i++) {
-    const targets = await (await fetch('http://127.0.0.1:'+port+'/json')).json();
-    target = targets.find(item=>item.type==='page' && item.url.endsWith('/code-studio.html'));
-    if (!target) await wait(100);
-  }
-  if (!target) throw Error('No Code Studio target');
-  socket = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((resolve,reject)=>{socket.onopen=resolve;socket.onerror=reject;});
+  browser=await browserSession(editorBrowser,false,{software:true,url:origin+'code-studio.html'})
+  const {socket,profile}=browser
 
   let serial=0
   const errors=[],pending=new Map()
@@ -119,8 +104,7 @@ try {
   assert.deepEqual(errors,[])
   console.log('Checked web ZIP and production scripts and running preview')
 }finally{
-  if(socket?.readyState===1)socket.send(JSON.stringify({id:2147483647,method:'Browser.close'}));
-  socket?.close();child.kill();await built?.close();await server.close()
+  await closeResources(browser,built,server)
 }
 
 async function exercise({contents,scene,step,sceneId,pilot}){

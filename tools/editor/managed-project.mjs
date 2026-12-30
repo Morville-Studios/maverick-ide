@@ -19,14 +19,20 @@ function assertObjectScriptPath(value) {
   return value;
 }
 
-async function fileAt(directory, relative) {
+// Optional reads need the original NotFoundError to distinguish a new file
+// from a denied read. Only required project reads add path context.
+export async function readProjectFile(directory, relative) {
   const parts = relative.split('/');
   let current = directory;
+  for (const part of parts.slice(0, -1)) current = await current.getDirectoryHandle(part);
+  return (await current.getFileHandle(parts.at(-1))).getFile();
+}
+
+async function fileAt(directory, relative) {
   try {
-    for (const part of parts.slice(0, -1)) current = await current.getDirectoryHandle(part);
-    return await (await current.getFileHandle(parts.at(-1))).getFile();
+    return await readProjectFile(directory, relative);
   } catch (error) {
-    fail(`Cannot read ${relative}: ${error.message}`);
+    throw new Error(`Cannot read ${relative}: ${error.message}`, { cause: error });
   }
 }
 
@@ -44,10 +50,20 @@ function parseIndex(source) {
   return { index, scenes };
 }
 
-async function sha256(bytes) {
+export async function sha256(bytes) {
   if (!globalThis.crypto?.subtle) fail('Secure browser context required to compute the project revision.');
   const digest = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes));
   return [...digest].map(byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export function base64(bytes) {
+  const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  let binary = '';
+  // Bound argument count on large images, fonts and audio.
+  for (let i = 0; i < data.length; i += 0x8000) {
+    binary += String.fromCharCode(...data.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
 }
 
 /** Reads only; all writes must use the transactional Node project service. */

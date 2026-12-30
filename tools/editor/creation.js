@@ -45,12 +45,13 @@ function inputs(){
   else if(op!=='lock')field('fields','note',op==='evidence'?'Evidence · include test results, artifact or revision':'Note for this change')
 }
 function render(result){
+  if(!result.review)throw Error('Restart the IDE and reopen this project to load the updated review service.')
   clearProposal()
   view=result
   invalidate()
   renderRecords()
   const {state,project}=view
-  $('identity').textContent=project.id+' · Maverick '+project.engine+' · project '+project.revision.slice(0,12)+' · record '+view.sequence
+  $('identity').textContent=project.id+' · Maverick '+project.engine+' · project '+project.revision.slice(0,12)+' · content '+project.content.slice(0,12)+' · record '+view.sequence
   $('progress').textContent=state.stages.filter(s=>s.status==='approved').length+' / '+state.stages.length+' approved'
   if(!dirty.has('brief-form')){
   $('brief-form').replaceChildren()
@@ -79,7 +80,7 @@ function render(result){
     linked.textContent=JSON.stringify(stage.board,null,2)
     $('record').append(linked)
   }
-  for(const value of [stage.scope,...(stage.checks??[]),...stage.evidence.map(e=>e.at+' · '+e.note),stage.note,stage.decision]){
+  for(const value of [stage.scope,...(stage.checks??[]),...stage.evidence.map(e=>e.at+' · '+(e.project?.content?.slice(0,12)??'legacy')+' · '+e.note),stage.note,stage.decision&&'Last decision · '+(stage.reviewedProject?.content?.slice(0,12)??'legacy')+' · '+stage.decision]){
     if(!value)continue
     const p=document.createElement('p')
     p.textContent=value
@@ -91,7 +92,7 @@ function render(result){
 }
 async function plan(change){
   invalidate()
-  const form=({asset:'license',style:'style-form',measurement:'measurement',brief:'brief-form',issue:'issue',triage:null,approveAsset:null,retireAsset:null})[change.operation]
+  const form=({creativeReview:'creative-form',asset:'license',style:'style-form',measurement:'measurement',brief:'brief-form',issue:'issue',triage:null,approveAsset:null,retireAsset:null})[change.operation]
   const id=form===undefined?'stage-form':form
   const stamp=epoch
   const request={...change,projectId:view.project.id,revision:view.project.revision,version:view.version}
@@ -152,18 +153,61 @@ $('measurement').onsubmit=act(()=>{
   const fields=Object.fromEntries(new FormData($('measurement')))
   return plan({operation:'measurement',...fields,worn:fields.worn==='on'})
 })
+const devices=$('measurement').elements
+function updateDevice(){
+  const headset=devices.device.value==='headset'
+  $('worn-label').hidden=devices.worn.disabled=!headset
+  devices.worn.required=headset
+  if(!headset)devices.worn.checked=false
+}
+devices.device.onchange=updateDevice
+function showSessions(records){
+  const groups=new Map(),select=$('observation-set')
+  select.replaceChildren()
+  for(const m of [...records].reverse()){
+    if(m.actor!=='owner'||!m.report||!m.actions||!m.project?.content||m.device==='headset'&&!m.worn)continue
+    const key=JSON.stringify([m.project.content,m.device,m.hardware,m.build,m.scene,m.actions])
+    if(!groups.has(key)){
+      const label=m.project.content===view.project.content?'Current':'Historical'
+      select.add(new Option([label,m.project.content.slice(0,12),m.device,m.build+' on '+m.hardware,m.scene,m.actions].join(' · '),key))
+      groups.set(key,[])
+    }
+    groups.get(key).push(m)
+  }
+  const {pcSessions,wornSessions}=view.review
+  $('device-status').textContent='Current content · PC '+(pcSessions||'unmeasured')+' · worn headset '+(wornSessions||'unmeasured')
+  select.disabled=!groups.size
+  $('measurements').textContent=JSON.stringify(records,null,2)
+  select.onchange=()=>{
+    const group=groups.get(select.value)??[],body=$('coverage').tBodies[0]
+    body.replaceChildren()
+    let count=0
+    for(const profile of ['performance','balanced','quality']){
+      const row=body.insertRow()
+      row.insertCell().textContent=profile
+      for(const resolution of ['low','medium','high']){
+        const m=group.find(r=>r.profile===profile&&r.resolution===resolution),cell=row.insertCell()
+        cell.dataset.tested=String(Boolean(m))
+        cell.textContent=m?m.report:'unmeasured'
+        if(m)count++
+      }
+    }
+    $('coverage-status').textContent=count+' / 9 observed for this selection. Earlier incomplete records remain in history.'
+  }
+  select.onchange()
+}
 function renderRecords(){
   const records=view.state.measurements??[]
-  const rows=[]
-  for(const device of ['pc','headset'])for(const profile of ['performance','balanced','quality']){
-    const cells=['low','medium','high'].map(resolution=>{
-      const last=records.findLast(m=>m.device===device&&m.profile===profile&&m.resolution===resolution)
-      return resolution+' · '+(last?last.build+' on '+last.hardware:'unmeasured')
-    })
-    rows.push(device+' / '+profile+'\n'+cells.join(' | '))
-  }
-  $('measurements').textContent=rows.join('\n')+'\n'+JSON.stringify(records,null,2)
+  const review=view.state.creativeReview
+  const current=view.review.creative!=='historical'
+  $('creative-status').textContent=!review?'Awaiting creative review':(current?'Current':'Historical')+' · '+review.decision+' · '+review.reviewer
+  $('creative-history').textContent=JSON.stringify(review??null,null,2)
+  if(!dirty.has('creative-form'))$('creative-form').reset()
   if(!dirty.has('measurement'))$('measurement').reset()
+  updateDevice()
+  showSessions(records)
+  const outstanding=view.review.distributionPending
+  $('distribution').textContent='Indexed assets without distribution approval · '+(outstanding.join(', ')||'none')+'. Check the exported files separately.'
   if(!dirty.has("style-form"))for(const input of $('style-form').elements)if(input.name)input.value=view.state.style?.[input.name]??''
   if(!dirty.has('license')){
   $('asset').replaceChildren(...view.available.map(a=>new Option(a.expected?a.key.slice(0,a.key.indexOf(':')+13)+' · '+a.uses.map(u=>u.actor??u.actors.join(', ')).join(', '):a.key,a.key)))
@@ -225,17 +269,28 @@ $('inspect').onclick=act(async()=>{
   button.textContent='Plan provenance update'
   $('license').append(button)
   if(saved?.sha256===file.sha256&&!saved.status){
+    for(const scope of ['local','distribution']){
     const approve=document.createElement('button')
     approve.type='button'
-    approve.textContent='Review approval'
+    approve.textContent='Review '+scope+' use'
     approve.onclick=act(()=>{
+      if(dirty.has('license'))throw Error('Save the provenance update first.')
       const reason=prompt('How were rights and use verified for this version?')
-      if(reason)return plan({operation:'approveAsset',key,sha256:file.sha256,reason})
+      if(!reason)return
+      const change={operation:'approveAsset',key,sha256:file.sha256,scope,reason}
+      if(scope==='distribution'){
+        change.evidence=prompt('Rights holder grant reference and permitted channels?')
+        if(!change.evidence)return
+        change.attribution=prompt('Required credit or documented exemption?')
+        if(!change.attribution)return
+      }
+      return plan(change)
     })
     $('license').append(approve)
+    }
   }else if(saved)$('hash').textContent+=' · Content changed. Recheck rights.'
 })
-for(const [id,operation] of [['style-form','style'],['issue','issue'],['license','asset']]){
+for(const [id,operation] of [['creative-form','creativeReview'],['style-form','style'],['issue','issue'],['license','asset']]){
   $(id).onsubmit=act(()=>plan({operation,...(operation==='asset'?inspected:{}),...Object.fromEntries(new FormData($(id)))}))
 }
 
@@ -271,8 +326,8 @@ $('commit-change').onclick=act(async()=>{
   const {token,revision,projectId}=proposal
   clearProposal()
   const result=await call({operation:'apply',approved:true,token,revision,projectId},'review')
-  view.project.revision=result.revision
   invalidate()
+  render(await call({mode:'ask'}))
   if(stamp===dirty.get('proposal')){
     dirty.delete('proposal')
     showProposal(result.undo)

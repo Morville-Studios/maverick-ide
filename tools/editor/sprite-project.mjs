@@ -1,4 +1,4 @@
-import { openManagedProject } from './managed-project.mjs';
+import { readProjectFile, sha256, base64, openManagedProject } from './managed-project.mjs';
 
 const ROOT = 'src/content/';
 const idPattern = /^[a-z][a-z0-9-]*$/;
@@ -8,22 +8,6 @@ function pathFor(kind, id) {
   if (!idPattern.test(id)) fail(`Use a lowercase ID with letters, digits, and hyphens: ${id}`);
   return kind === 'spritesheet' ? `${ROOT}spritesheets/${id}.frames.json` : `${ROOT}animations/${id}.json`;
 }
-async function fileAt(directory, relative) {
-  let current = directory;
-  const parts = relative.split('/');
-  for (const part of parts.slice(0, -1)) current = await current.getDirectoryHandle(part);
-  return (await current.getFileHandle(parts.at(-1))).getFile();
-}
-async function hash(bytes) {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  return [...digest].map(byte => byte.toString(16).padStart(2, '0')).join('');
-}
-function base64(bytes) {
-  let binary = '';
-  const array = new Uint8Array(bytes);
-  for (let i = 0; i < array.length; i += 0x8000) binary += String.fromCharCode(...array.subarray(i, i + 0x8000));
-  return btoa(binary);
-}
 function jsonBytes(value) { return new TextEncoder().encode(JSON.stringify(value, null, 2) + '\n'); }
 export async function openSpriteProject(directory) { return openManagedProject(directory); }
 
@@ -31,11 +15,11 @@ export async function openSpriteProject(directory) { return openManagedProject(d
 export async function readSpriteSheet(project, id) {
   const resource = project.index.resources.find(item => item.kind === 'spritesheet' && item.id === id && item.format === 'maverick-frames-v1');
   if (!resource) fail(`Unknown managed sheet: ${id}`);
-  const [metadataFile, imageFile] = await Promise.all([fileAt(project.directory, resource.data), fileAt(project.directory, resource.asset)]);
+  const [metadataFile, imageFile] = await Promise.all([readProjectFile(project.directory, resource.data), readProjectFile(project.directory, resource.asset)]);
   const metadata = JSON.parse(await metadataFile.text());
   const clips = [];
   for (const clipResource of project.index.resources.filter(item => item.kind === 'animation' && item.format === 'maverick-clip-v1')) {
-    const file = await fileAt(project.directory, clipResource.data);
+    const file = await readProjectFile(project.directory, clipResource.data);
     const data = JSON.parse(await file.text());
     if (data.sheet === id) clips.push(data);
   }
@@ -74,7 +58,7 @@ export async function spriteSaveBundle(project, sheet, imageFile, clips = [], re
   }
   const expectedFiles = {};
   for (const relative of [...writes.keys(), ...deletes]) {
-    try { expectedFiles[relative] = await hash(await (await fileAt(project.directory, relative)).arrayBuffer()); }
+    try { expectedFiles[relative] = await sha256(await (await readProjectFile(project.directory, relative)).arrayBuffer()); }
     catch (error) {
       if (error.name !== 'NotFoundError' && error.code !== 'ENOENT') throw error;
       expectedFiles[relative] = null;

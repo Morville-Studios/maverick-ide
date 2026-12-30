@@ -1,3 +1,4 @@
+import {temporaryScope} from './temporary.mjs'
 import installProjectTools from '../../packages/create-maverick/lib/install-project-tools.cjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,7 +12,9 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const require = createRequire(import.meta.url);
 const { applyOperation, planUpgrade, renderGenerated, validate } = require('../../packages/create-maverick/lib/project.cjs');
 const source = path.join(repo, 'examples', pilot);
-const root = path.join(fs.mkdtempSync(path.join(repo, '.artifacts', `ide-${pilot}-upgrade-`)), 'game');
+const temporary=temporaryScope()
+try {
+const root = path.join(temporary.directory(path.join(repo, '.artifacts', `ide-${pilot}-upgrade-`)), 'game');
 fs.mkdirSync(root, { recursive: true });
 for (const name of ['src', 'index.html', 'package.json', 'tsconfig.json', 'maverick.project.json']) {
   fs.cpSync(path.join(source, name), path.join(root, name), { recursive: true });
@@ -45,3 +48,4 @@ assert.deepEqual(upgrades, [2, 3, 4, 5]);
 assert.deepEqual(fs.readFileSync(path.join(root, preserved)), original);
 assert.equal(validate(root).index.schemaVersion, 5);
 console.log(JSON.stringify({ pilot, root, upgrades, preserved, resourceCount: validate(root).index.resources.length }, null, 2));
+} finally { temporary.dispose() }

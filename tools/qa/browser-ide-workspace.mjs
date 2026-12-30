@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-const repo=process.cwd()
+
 const exportOnly=process.argv.includes('--export-only')
 import {studioCheck,navigate} from './serve-ide-smoke.mjs'
 
@@ -29,7 +29,7 @@ await studioCheck('workspace',async ({root,origin,socket})=>{
     if (response.result?.exceptionDetails) throw new Error(response.result.exceptionDetails.exception?.description ?? response.result.exceptionDetails.text);
     return response.result?.result?.value;
   }
-  const downloads = path.join(repo, '.artifacts', `ide-workspace-downloads-${process.pid}`);
+  const downloads = path.join(path.dirname(root), 'downloads');
   fs.mkdirSync(downloads, { recursive: true });
     await send('Runtime.enable'); await send('Page.enable');
     const download = await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads });

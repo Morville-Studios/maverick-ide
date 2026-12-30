@@ -1,3 +1,7 @@
+import {after as afterFixtures} from 'node:test'
+import {temporaryScope} from '../../qa/temporary.mjs'
+const testFixtures=temporaryScope()
+afterFixtures(testFixtures.dispose)
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import path from 'node:path'
@@ -7,7 +11,7 @@ import {openHub} from '../../../server.mjs'
 
 function setup(){
   fs.mkdirSync('.artifacts',{recursive:true})
-  const base=fs.mkdtempSync(path.resolve('.artifacts/workspace-'))
+  const base=testFixtures.directory(path.resolve('.artifacts/workspace-'))
   const settings=path.join(base,'settings','recent.json')
   const folder=name=>{
     const root=path.join(base,name)
@@ -56,6 +60,11 @@ test('closed project lifecycle checks identity, source revisions, independent co
   assert.deepEqual(fs.readdirSync(dest),[])
   const fork=await run({...await review(game),action:'saveAs',destination:dest,name:'second'})
   assert.equal(fork.id,'second')
+  for(const relative of ['src/game/Startup.ts','vite.config.cjs']){
+    const code=read(path.join(dest,relative))
+    assert.match(code,/second-progress-v3/)
+    assert.doesNotMatch(code,/first-progress-v3/)
+  }
   for(const relative of ['src/game/PlayerOptions.ts','src/generated/registerProject.ts','tools/room-entry.js','vite.config.cjs']){
     assert.ok(read(path.join(dest,relative)).includes('second'),relative)
   }
@@ -156,17 +165,17 @@ test('scene review rejects same-file edits without rebasing and undo preserves a
   assert.equal(fs.readFileSync(scene,'utf8'),edited)
   assert.deepEqual(fs.readFileSync(other),separate)
 })
-test('legacy migration preview leaves custom tools intact and requires explicit approval',async()=>{
+for(const legacy of ['1.0.0','1.1.0'])test(legacy+' migration preview leaves custom tools intact and requires explicit approval',async()=>{
   const {create,folder,run,review}=setup()
   const {root}=await create('legacy')
   const pkg=path.join(root,'package.json')
   const data=JSON.parse(fs.readFileSync(pkg))
   const engine='@morvillestudios/maverick'
-  data.devDependencies[engine]='1.0.0'
+  data.devDependencies[engine]=legacy
   fs.writeFileSync(pkg,JSON.stringify(data))
   const key='node_modules/'+engine
   const current=JSON.parse(fs.readFileSync('package-lock.json')).packages[key]
-  const locked={lockfileVersion:3,packages:{'':data,[key]:{...current,version:'1.0.0',dev:true}}}
+  const locked={lockfileVersion:3,packages:{'':data,[key]:{...current,version:legacy,bin:{'maverick-deliver':'tools/desktop/deliver.mjs'},dev:true}}}
   fs.writeFileSync(path.join(root,'package-lock.json'),JSON.stringify(locked))
   const custom=path.join(root,'tools/project.cjs')
   fs.appendFileSync(custom,'\n// owner note\n')
@@ -176,9 +185,9 @@ test('legacy migration preview leaves custom tools intact and requires explicit 
   assert.ok(details.migration.tools.some(item=>item.key==='tools/project.cjs'))
   await assert.rejects(run({...details,action:'migrate',destination}),/approval/)
   assert.deepEqual(fs.readdirSync(destination),[])
-  const migrated=await run({...await review(game),action:'migrate',destination,confirmation:'MIGRATE legacy 1.1.0'})
-  assert.equal(migrated.locked,'1.1.0')
-  assert.equal(migrated.pin,'1.1.0')
+  const migrated=await run({...await review(game),action:'migrate',destination,confirmation:'MIGRATE legacy 1.2.1'})
+  assert.equal(migrated.locked,'1.2.1')
+  assert.equal(migrated.pin,'1.2.1')
   assert.equal((await run({action:'inspect',root})).revision,game.revision)
   assert.deepEqual(fs.readFileSync(custom),fs.readFileSync(path.join(destination,'tools/project.cjs')))
 })

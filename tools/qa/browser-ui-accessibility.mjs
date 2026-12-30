@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { browserSession } from './browser-session.mjs';
+import {browserSession,closeResources} from './browser-session.mjs';
 import { editorBrowser } from './editor-browser.mjs';
 
 const repo = process.cwd();
@@ -18,8 +18,8 @@ const server = http.createServer((req, res) => {
   else { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<!doctype html><title>Managed UI test</title><main id="host"></main>'); }
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-const {socket, close} = await browserSession(editorBrowser).catch(error => {
-  server.close();
+const {socket, close} = await browserSession(editorBrowser).catch(async error => {
+  await closeResources(server);
   throw error;
 });
 let serial = 0; const pending = new Map(), errors = [];
@@ -221,4 +221,4 @@ try {
   assert.deepEqual(errors, []);
   console.log('Chromium accessible UI controls, commands, resize, accessibility tree and disposal passed.');
   }
-} finally { close(); server.close(); }
+} finally { await closeResources({close},server); }

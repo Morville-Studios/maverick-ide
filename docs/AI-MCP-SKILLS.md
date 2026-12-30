@@ -1,5 +1,7 @@
 # Maverick IDE — AI authoring MCP and skills
 
+The [analysis workflow](GAME-ANALYSIS.md) adds `maverick_ide.analyze_game` for trusted, execute-enabled project sessions. See [scenario replay](SCENARIO-REPLAY-121.md) for step outcomes, cancellation and diagnostics. The generated [inventory](mcp-inventory.json) is authoritative for the current tool list.
+
 Owner decision, 25 December 2026. Add to the next agreed milestone. The IDE owns its own opt-in MCP bridge, never the engine package. Start with existing checked project service and headless managed-project tools, not a second editor/runtime. Audit current code and existing authoring skills before creating anything new.
 
 1. Discovery: list project schema/revision, installed Maverick version, supported runtime features, scene hierarchy, resource IDs, templates, editable fields and available validation/test actions. Read-only first.

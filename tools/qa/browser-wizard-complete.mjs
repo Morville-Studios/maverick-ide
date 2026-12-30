@@ -1,7 +1,8 @@
+import {browserSession,closeResources} from './browser-session.mjs'
+import {editorBrowser} from './editor-browser.mjs'
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 
@@ -17,25 +18,11 @@ const server = http.createServer((request, response) => {
   try { response.setHeader('Content-Type', types[path.extname(file)] ?? 'application/octet-stream'); response.end(fs.readFileSync(file)); }
   catch { response.writeHead(404).end(); }
 });
-await new Promise(resolve => server.listen(4199, '127.0.0.1', resolve));
-const browserRoot = path.join(process.env.USERPROFILE ?? '', 'AppData', 'Local', 'ms-playwright');
-const browserVersion = fs.readdirSync(browserRoot).filter(name => name.startsWith('chromium_headless_shell-')).sort().at(-1);
-const browserPath = process.env.MAVERICK_CHROMIUM_PATH ?? path.join(browserRoot, browserVersion, 'chrome-headless-shell-win64', 'chrome-headless-shell.exe');
-if (!fs.existsSync(browserPath)) throw new Error(`Browser binary not found: ${browserPath}`);
-const browser = spawn(browserPath, ['--no-sandbox', '--disable-gpu', '--no-proxy-server', '--remote-debugging-port=9233',
-  `--user-data-dir=${path.join(repo, '.artifacts', `wizard-chromium-${process.pid}`)}`, 'about:blank'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
-let browserErrors = '';
-browser.stderr.on('data', chunk => { browserErrors += chunk.toString(); });
-let targets;
-for (let attempt = 0; attempt < 100; attempt++) {
-  try { targets = await (await fetch('http://127.0.0.1:9233/json')).json(); break; }
-  catch { if (browser.exitCode !== null) break; await new Promise(resolve => setTimeout(resolve, 100)); }
-}
-if (!targets) { browser.kill(); throw new Error(`Headless browser did not start: ${browserErrors.slice(-800)}`); }
-const target = targets.find(item => item.type === 'page');
-if (!target) throw new Error('Headless browser page not found.');
-const socket = new WebSocket(target.webSocketDebuggerUrl);
-await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+let browser
+try {
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  browser=await browserSession(editorBrowser,false,{software:true,flags:[]})
+  const {socket}=browser
 let serial = 0;
 const pending = new Map(), errors = [];
 socket.onmessage = event => {
@@ -49,9 +36,8 @@ async function evaluate(expression) {
   if (response.result?.exceptionDetails) throw new Error(response.result.exceptionDetails.exception?.description ?? response.result.exceptionDetails.text);
   return response.result?.result?.value;
 }
-try {
   await send('Runtime.enable'); await send('Page.enable');
-  await send('Page.navigate', { url: 'http://127.0.0.1:4199/editor/new-project.html' });
+  await send('Page.navigate', { url: 'http://127.0.0.1:'+server.address().port+'/editor/new-project.html' });
   await new Promise(resolve => setTimeout(resolve, 600));
   const ready = await evaluate(`(async () => { for (let i = 0; i < 100; i++) {
     if (document.readyState === 'complete' && document.getElementById('create')?.onclick !== undefined && document.getElementById('startup-scene')) return true;
@@ -124,4 +110,4 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ root, files: result.files.length, status: result.status, base: pkg.scripts.build }));
-} finally { socket.close(); browser.kill(); server.close(); }
+} finally { await closeResources(browser,server) }

@@ -1,3 +1,5 @@
+import {stopChild} from '../browser-session.mjs'
+import {temporaryScope} from './temporary.mjs'
 import {browserSession} from './browser-session.mjs'
 import {editorBrowser} from './editor-browser.mjs'
 import {playerSession} from './player-session.mjs'
@@ -12,7 +14,9 @@ import assert from 'node:assert/strict'
 import {installRuntime} from './journey-runtime.mjs'
 import {deliver} from '../delivery.mjs'
 fs.mkdirSync('.artifacts',{recursive:true})
-const base=fs.mkdtempSync(path.resolve('.artifacts/delivery-'))
+const temporary=temporaryScope()
+try {
+const base=temporary.directory(path.resolve('.artifacts/delivery-'))
 const root=path.join(base,'harbor')
 const out=path.join(base,'deliveries')
 fs.mkdirSync(out)
@@ -23,6 +27,23 @@ const input={projectId:'harbor',revision:project.revision(root),approved:true}
 assert.throws(()=>deliver(root,{...input,target:'macos'},out),/supported/)
 assert.throws(()=>deliver(root,{...input,target:'windows',steam:{app:'0'}},out),/numeric/)
 assert.throws(()=>deliver(root,{...input,target:'web'},root),/separate/)
+// Model an external edit between ZIP validation and packaging.
+const readDirectory=fs.readdirSync
+let changed=false
+try{
+  fs.readdirSync=(dir,...args)=>{
+    if(!changed&&dir===path.join(root,'dist')&&!args.length){
+      fs.appendFileSync(path.join(dir,'index.html'),'<!-- concurrent update -->')
+      changed=true
+    }
+    return readDirectory(dir,...args)
+  }
+  assert.throws(()=>deliver(root,{...input,target:'web'},out),/changed after archive/)
+  assert.equal(changed,true)
+  assert.deepEqual(fs.readdirSync(out),[])
+}finally{fs.readdirSync=readDirectory}
+fs.mkdirSync(path.join(root,'public'),{recursive:true})
+fs.writeFileSync(path.join(root,'public/extra.glb'),'untracked QA file')
 let webId
 console.log('Local QA only',out)
 for(const target of ['web','windows','linux','mobile']){
@@ -30,6 +51,13 @@ for(const target of ['web','windows','linux','mobile']){
   const result=deliver(root,{...input,target,steam},out)
   const folder=path.join(out,result.name)
   const data=JSON.parse(fs.readFileSync(path.join(folder,'delivery.json')))
+  assert.match(data.reviewedContent,/^[a-f0-9]{64}$/)
+  assert.ok(Array.isArray(data.indexedAssets))
+  assert.deepEqual(data.untrackedModels,['extra.glb'])
+  assert.equal(result.summary.untrackedModels,1)
+  assert.equal(result.summary.pendingRights,data.indexedAssets.length)
+  assert.equal(result.summary.creative,'pending')
+  assert.ok(data.indexedAssets.every(asset=>asset.scope==='pending'))
   webId??=data.buildId
   assert.equal(data.buildId,webId)
   for(const file of data.files){
@@ -44,12 +72,14 @@ for(const target of ['web','windows','linux','mobile']){
     const vdf=fs.readFileSync(path.join(folder,'preview.vdf'),'utf8')
     assert.match(vdf,/"Preview" "1"/)
     assert.ok(vdf.includes(steam.depot))
+    assert.deepEqual([...vdf.matchAll(/"LocalPath"\s+"([^"]+)"/g)].map(m=>m[1]),[path.basename(data.executable),'THIRD-PARTY.txt'])
+    assert.deepEqual(fs.readFileSync(path.join(folder,'content/THIRD-PARTY.txt')),fs.readFileSync(path.join(folder,'THIRD-PARTY.txt')))
     const bytes=fs.readFileSync(path.join(folder,data.executable))
     assert.equal(bytes.subarray(0,2).toString('hex'),target==='windows'?'4d5a':'7f45')
   }
   console.log(target,result.name,result.summary)
   if(data.verification.nativeProbe){
-    const browser=await browserSession(editorBrowser)
+    const browser=await browserSession(editorBrowser,false,{software:true})
     const {send,evaluate,ready,errors}=playerSession(browser)
     let original
     async function launch(label){
@@ -77,11 +107,7 @@ for(const target of ['web','windows','linux','mobile']){
         await send('Page.navigate',{url:'about:blank'})
       }finally{
         lines.close()
-        if(child.exitCode===null){
-          const exit=once(child,'exit',{signal:AbortSignal.timeout(10000)})
-          child.kill()
-          await exit
-        }
+        await stopChild(child)
       }
     }
     try{
@@ -91,6 +117,7 @@ for(const target of ['web','windows','linux','mobile']){
       await launch('Load')
       assert.deepEqual(errors,[])
       console.log('PASS native launcher served every hashed file, played and restored the save after relaunch')
-    }finally{browser.close()}
+    }finally{await browser.close()}
   }
 }
+} finally { temporary.dispose() }

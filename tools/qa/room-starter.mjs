@@ -1,3 +1,4 @@
+import {installedFixture} from './temporary.mjs'
 import {examples} from '../editor/engine-examples.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -6,7 +7,7 @@ import path from 'node:path'
 import {execFileSync} from 'node:child_process'
 import {pathToFileURL} from 'node:url'
 import {setTimeout as wait} from 'node:timers/promises'
-import {browserSession} from './browser-session.mjs'
+import {browserSession,closeResources} from './browser-session.mjs'
 import {editorBrowser} from './editor-browser.mjs'
 import {installRuntime,npm} from './journey-runtime.mjs'
 import {starterRoom} from '@morvillestudios/maverick/production'
@@ -44,7 +45,11 @@ function checkExamples(root){
 }
 
 async function verify(template,startup){
-  const root=path.join(fs.mkdtempSync(path.resolve('.artifacts/standalone-')),'game')
+  await installedFixture(path.resolve('.artifacts/standalone-'),dir=>checkGame(template,startup,dir))
+}
+
+async function checkGame(template,startup,dir){
+  const root=path.join(dir,'game')
   console.log('Standalone project',template,startup,root)
   execFileSync(process.execPath,['tools/qa/scaffold.mjs',root,'--template',template,'--startup-scene',startup,'--profile','quality'])
   installRuntime(root)
@@ -185,8 +190,7 @@ async function verify(template,startup){
     assert.deepEqual(errors,[])
     console.log('PASS: independent production build, WebGL2 selection, recovery and continued drawing')
   }finally{
-    browser?.close()
-    await server.close()
+    await closeResources(browser,server)
   }
 }
 

@@ -1,3 +1,7 @@
+import {after as afterFixtures} from 'node:test'
+import {temporaryScope} from '../../qa/temporary.mjs'
+const testFixtures=temporaryScope()
+afterFixtures(testFixtures.dispose)
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {randomUUID,createHash} from 'node:crypto'
@@ -7,7 +11,7 @@ import {roomControl} from '../../room-control.mjs'
 
 function fixture(){
   fs.mkdirSync('.artifacts',{recursive:true})
-  const root=fs.mkdtempSync(path.resolve('.artifacts/share-'))
+  const root=testFixtures.directory(path.resolve('.artifacts/share-'))
   fs.mkdirSync(path.join(root,'public'))
   const file=path.join(root,'public/room.json')
   fs.writeFileSync(file,'{}')

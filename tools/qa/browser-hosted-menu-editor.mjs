@@ -1,10 +1,10 @@
+import {browserSession,closeResources} from './browser-session.mjs'
+import {editorBrowser} from './editor-browser.mjs'
 import assert from 'node:assert/strict';
 
-const targets = await (await fetch('http://127.0.0.1:9233/json')).json();
-const target = targets.find(item => item.type === 'page' && item.url.startsWith('http://localhost:5173/'));
-if (!target) throw new Error('Hosted Maverick menu editor browser tab not found.');
-const socket = new WebSocket(target.webSocketDebuggerUrl);
-await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+const browser=await browserSession(editorBrowser)
+try {
+const {socket}=browser
 let serial = 0;
 const pending = new Map(), errors = [];
 socket.onmessage = event => {
@@ -82,7 +82,7 @@ const result = await evaluate(`(async () => {
   EventTarget.prototype.addEventListener = add; EventTarget.prototype.removeEventListener = remove;
   return { selected, cycles, remount, status: document.getElementById('editor-status').textContent };
 })()`);
-socket.close();
+
 console.log(JSON.stringify({ result, errors }, null, 2));
 assert.equal(result.selected, 'starter');
 assert.equal(result.cycles.length, 5);
@@ -105,3 +105,5 @@ assert.equal(result.remount.sourceCount, 1);
 assert.equal(result.remount.afterCanvas, 0);
 assert.equal(result.remount.audioClosed, true);
 assert.deepEqual(errors, []);
+
+} finally { await closeResources(browser) }

@@ -1,3 +1,4 @@
+import {temporaryScope} from './temporary.mjs'
 import assert from 'node:assert/strict';
 import { installRuntime, npm } from './journey-runtime.mjs';
 import { webcrypto } from 'node:crypto';
@@ -50,7 +51,9 @@ function directoryHandle(root) {
 
 const artifacts = path.join(repo, '.artifacts');
 fs.mkdirSync(artifacts, { recursive: true });
-const root = path.join(fs.mkdtempSync(path.join(artifacts, 'ide-journey-')), 'game');
+const temporary=temporaryScope()
+try {
+const root = path.join(temporary.directory(path.join(artifacts, 'ide-journey-')), 'game');
 let stage = 'scaffold';
 try {
   console.log(`IDE journey fixture: ${root}`);
@@ -136,6 +139,6 @@ try {
   console.log(`PASS: ${wizard ? 'IDE wizard' : 'IDE scaffold'} → editor bundles → reopen/check → installed runtime → relative build (${root})`);
 } catch (error) {
   console.error(`FAIL at ${stage}: ${error.message}`);
-  console.error(`Fixture retained for inspection: ${root}`);
   process.exitCode = 1;
 }
+} finally { temporary.dispose() }

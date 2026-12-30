@@ -77,6 +77,12 @@ const gameChunks = {
   transform(source, id) {
     // Package the offline loading mark as a local, content-hashed PNG.
     if (/\/@morvillestudios\/maverick\/dist\/esm\/index\.js$/.test(id)) {
+      // Only the audited 1.2.1 release. These 81 no-argument TypeScript class
+      // factories only define local constructors and methods. Keep referenced
+      // classes and leave other engine versions and all game code untouched.
+      if (require('node:crypto').createHash('sha256').update(source).digest('hex') === 'f275e0871a3a8f63fb0bf11b3090172468ba56d51920760448140593daa6afc9') {
+        source = source.replace(/(var \w+ = )\/\*\* @class \*\/ (?=\(function \(\) \{)/g, '$1/* @__PURE__ */ ');
+      }
       const code = source.replace(/(\bvar mark = )'data:image\/png;base64,([A-Za-z0-9+/=]+)'/, (_, declaration, data) => {
         const ref = this.emitFile({ type: 'asset', name: 'loading-mark.png', source: Buffer.from(data, 'base64') });
         return declaration + 'import.meta.ROLLUP_FILE_URL_' + ref;

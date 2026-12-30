@@ -1,0 +1,26 @@
+# Reopened 0.18.0 verification
+
+The [30 December source lock](RELEASE-0.18.0.md) supersedes the intermediate verification snapshot below. The owner moved [four open checks](ROADMAP.md#0190-carryover) to 0.19.0.
+
+## Resource ownership, 29 December 2026
+
+The existing Node 22.12.0 launcher already supported fresh profiles and ephemeral debugging ports. Older probes used shared ports or connected to an existing tab. Reuse the launcher for those probes, keep the installed browser and keep the game dependency graph unchanged. A second browser automation library would require installation, a separate browser lifecycle and migration of the existing DevTools checks. A fixed debugging port cannot identify who owns a tab. See [Chrome's profile guidance](https://developer.chrome.com/blog/remote-debugging-port), [Node child processes](https://nodejs.org/docs/latest-v22.x/api/child_process.html) and [Windows process trees](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/taskkill).
+
+The launcher closes the isolated browser, waits for process and stream shutdown, and removes its profile. Only a live child launched by the harness may be forcibly stopped. The QA wrapper closes each owned server even after another cleanup fails. Use `node tools/qa/studio-smoke.mjs cleanup` to exercise success, failed assertion, timeout, startup cancellation and a running session abort. Verify no processes with those profiles remain after each batch. Shared QA screenshot and ZIP evidence belongs to the local reviewer until review is complete. Exclude it from source distribution.
+
+During verification Windows refused removal of loaded Rolldown binaries from three player fixture directories. The Windows parent now allocates the disposable game, waits for its verifier to exit and releases the directory. The verifier continues to load Vite from the game's own installation. A separate timeout while running multiple browser suites exposed profile cleanup racing the server deadline. Browser process exit and cache removal now have separate bounds. Run the package checks serially when evaluating timing-sensitive XR recovery. A software WebGL fallback is enabled explicitly for disposable delivery fixtures only. Keep hardware benchmarking separate.
+
+## Evidence and open checks
+
+- The owner approved one local default microphone check. Edge returned a live, unmuted audio track. WebM Opus produced 15,696 in-memory bytes in 1,012 ms. The track ended and the isolated process, profile and server were released. No audio was saved or transmitted. The Feedback UI separately exercises denial and synthetic track disposal. The device check does not assess speech quality.
+- [Save migration](SAVE-VERIFICATION-018.md) covers older generators, newer slot writes and rollback behavior. [Performance](PERFORMANCE-018.md) covers the preserved desktop pilot and documents missing qualification data.
+- The [hosted run on c7bade0](https://github.com/Morville-Studios/maverick-ide/actions/runs/52225538407/job/161501170988) predates these changes. Delivery failed at browser graphics startup. The owner controls pushes and PRs. Check the hosted job on the revised commit before claiming hosted verification.
+- Maverick 1.2.1 remains the latest published package checked on 29 December. It lacks the shared XR session and support functions. Keep [the compatibility adapter](ROOM-XR.md) until a published candidate is available. Only the headset operator can verify comfort, actual controller mapping and physical display behavior. Record the game revision with each worn PICO 4 session.
+
+## Local verification snapshot
+
+On 29 December 2026 the private verification ZIP had SHA-256 `ca9b6b63da05f3238a709987534e8400d192cef3ef674a7ad35e8dfc04a892f7`. Its fresh extraction matched all 491 source files before these result notes. The original [source freeze](RELEASE-0.18.0.md) retains its original checksum. This was an intermediate check before the audit fixes.
+
+All 15 workflow commands passed serially on Windows with Node 22.12.0 and Edge 159. This included 139 unit tests with zero skips, five IDE journeys, pilots, Room, delivery, MCP, workspace, player services, Room starter, all starters and Studios. The Studio cleanup cases passed, including startup cancellation. The post-suite process and temporary directory scan found no remaining test processes, browser profiles or hub fixtures. The local reviewer retains the verification archives, extraction directories, logs, screenshots, measurements and Studio test exports under ignored `.artifacts` until review of the successful and superseded runs is complete. Keep private captures out of the release.
+
+The 13 standalone builds passed production playback. Room passed WebGPU submission, WebGL2 fallback and recovery. Simulated XR covered denial, setup failure, stalls, overlay rendering, hidden input, controller cues, checkpoints and re-entry. The Blank starter matched the [upgrade report](MAVERICK-1.2.md) at 308,813 bytes for its largest chunk, 947,611 total and 260,868 gzip. Room measured 385,648, 1,801,421 and 539,713 bytes respectively, a difference of 0, +17 and +4 bytes from that earlier report. The engine pin stayed at 1.2.1. The IDE npm audit reported zero known vulnerabilities at the time of the check.

@@ -1,6 +1,8 @@
 import {request} from './hub-client.js'
+import {setupAnalysis} from './game-analysis.js'
 const $=id=>document.getElementById(id)
 let selected,previous,active,ticket
+const resetAnalysis=setupAnalysis(()=>active)
 function act(fn){
   return async event=>{
     event.preventDefault()
@@ -39,6 +41,7 @@ function element(parent,tag,text,handler){
 async function refresh(){
   const data=await request('list')
   active=data.active
+  resetAnalysis()
   $('current').hidden=!active
   $('editor').removeAttribute('href')
   $('lease').textContent=''
@@ -161,5 +164,9 @@ $('delivery').onsubmit=act(async()=>{
   $('files').hidden=true
   $('status').textContent='Checking and building…'
   const result=await request('deliver',{...selected,ticket,target,destination:output,steam,trust:true})
-  $('status').textContent='Created '+result.name+' in '+output+'. Review delivery.json. '+result.requirements.join(', ')
+  const {creative,pendingRights,untrackedModels,missingModels}=result.summary
+  $('status').textContent='Created '+result.name+' in '+output+'. '+result.requirements.join(', ')+
+    '. Creative review · '+creative+'. Indexed assets awaiting distribution approval · '+pendingRights+
+    '. Untracked GLBs · '+untrackedModels+'. Expected models absent · '+missingModels+
+    '. Local build only. Check delivery.json before distribution.'
 })

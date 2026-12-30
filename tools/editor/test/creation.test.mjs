@@ -1,13 +1,18 @@
+import {after as afterFixtures} from 'node:test'
+import {temporaryScope} from '../../qa/temporary.mjs'
+const testFixtures=temporaryScope()
+afterFixtures(testFixtures.dispose)
 import fs from 'node:fs'
 import {createHash} from 'node:crypto'
 import path from 'node:path'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {reviewExport} from '../../delivery.mjs'
 import {creation} from '../../creation.cjs'
 
 function setup(){
   fs.mkdirSync('.artifacts',{recursive:true})
-  const root=fs.mkdtempSync(path.resolve('.artifacts/plan-'))
+  const root=testFixtures.directory(path.resolve('.artifacts/plan-'))
   const engine=path.join(root,'node_modules/@morvillestudios/maverick')
   fs.mkdirSync(engine,{recursive:true})
   fs.writeFileSync(path.join(engine,'package.json'),'{"version":"1.1.0"}')
@@ -58,6 +63,10 @@ test('Room rights cover fixed and streamed models and portrait maps with explici
     act('approveAsset',{key,sha256,reason:'Fixture only'})
   }
   assert.equal(approve().state.stages[2].status,'approved')
+  const roomFile=path.join(root,'public/room.json'),original=fs.readFileSync(roomFile,'utf8')
+  write('public/room.json',original.replace('hero','patrol'))
+  assert.ok(ask().invalidAssets.includes('model:'+base))
+  write('public/room.json',original)
   const decision={key:'model:'+tier,sha256:tier,reason:'Removed stream'}
   write(file,'unexpected')
   assert.equal(ask().state.stages[2].status,'needs review')
@@ -169,11 +178,14 @@ test('mock board v1 links an existing item and reconciles offline, stale, denied
 
 test('manual evidence keeps PC and headset observations separate and requires a worn session',()=>{
   const {act,ask}=setup()
-  const fields={hardware:'fixture',profile:'quality',resolution:'low',scene:'harbor',build:'qa-1',observations:'test only'}
+  const fields={hardware:'fixture',profile:'quality',resolution:'low',scene:'harbor',actions:'move',report:'test',build:'qa-1',observations:'test only'}
+  assert.throws(()=>act('measurement',{...fields,report:'',device:'pc'}),/nonempty/)
   act('measurement',{...fields,device:'pc'})
   assert.throws(()=>act('measurement',{...fields,device:'headset'}),/wearing/)
   assert.throws(()=>act('measurement',{...fields,device:'pc'},{owner:false}),/Human/)
   act('measurement',{...fields,device:'headset',worn:true})
+  assert.equal(ask().review.wornSessions,1)
+  assert.equal(ask().review.pcSessions,1)
   assert.deepEqual(ask().state.measurements.map(m=>m.worn),[false,true])
 })
 
@@ -202,4 +214,87 @@ test('asset stage requires a current human decision even after replacement right
     act('approveAsset',decision)
     assert.equal(approve().state.stages[2].status,'approved')
   }
+})
+
+test('saved game changes require fresh evidence and invalidate planned actions without changing the index',()=>{
+  const {root,ask,input,act,file}=setup()
+  act('brief',brief)
+  for(const {id:stage} of ask().state.stages){
+    act('start',{stage,scope:'fixture',budget:1})
+    act('evidence',{stage,note:'first build'})
+    act('review',{stage,note:'check'})
+    act('approve',{stage,reason:'fixture'})
+  }
+  const review={decision:'accepted',reviewer:'test',studio:'test',standalone:'test',appearance:'A',framing:'B',controls:'C',motion:'D',recovery:'E'}
+  assert.throws(()=>act('creativeReview',review,{owner:false}),/Human/)
+  assert.throws(()=>act('creativeReview',{...review,standalone:''}),/nonempty/)
+  act('creativeReview',review)
+  const plan=input('creativeReview',review)
+  fs.mkdirSync(path.join(root,'src'))
+  fs.writeFileSync(path.join(root,'src/game.js'),'// changed')
+  assert.equal(ask().project.revision,plan.revision)
+  assert.throws(()=>creation(root,{...plan,mode:'act',approved:true}),/Stale/)
+  assert.equal(ask().review.creative,'historical')
+  assert.notEqual(ask().state.creativeReview.project.content,ask().project.content)
+  for(const stage of ['implementation','verification','delivery']){
+    assert.equal(ask().state.stages.find(s=>s.id===stage).status,'needs review')
+    assert.throws(()=>act('approve',{stage,reason:'stale'}),/current revision/)
+    act('evidence',{stage,note:'retested'})
+    act('approve',{stage,reason:'current'})
+  }
+  act('creativeReview',{...review,decision:'changes requested'})
+  assert.throws(()=>act('approve',{stage:'verification',reason:'no'}),/creative review/)
+  fs.writeFileSync(file,'{"projectId":"other"}')
+  assert.ok(ask().state.stages.every(s=>s.status==='needs review'))
+})
+
+test('distribution review requires a grant and attribution, local use is the default',()=>{
+  const {root,file,act,ask}=setup()
+  const asset='src/content/icon.png',key='spritesheet:icon'
+  fs.mkdirSync(path.join(root,'src/content'),{recursive:true})
+  fs.writeFileSync(file,JSON.stringify({projectId:'test',resources:[{kind:'spritesheet',id:'icon',asset}]}))
+  fs.writeFileSync(path.join(root,asset),'test')
+  const {sha256}=creation(root,{mode:'ask',asset:key})
+  act('asset',{key,sha256,source:'fixture',rights:'test',contentRevision:'1',provider:'local',cost:'0',rig:'none',materials:'none',lod:'none'})
+  const local={key,sha256,reason:'fixture only'}
+  assert.equal(act('approveAsset',local).state.assets[0].approval.scope,'local')
+  const grant={...local,scope:'distribution',evidence:'test reference'}
+  assert.throws(()=>act('approveAsset',grant),/nonempty/)
+  act('approveAsset',{...grant,attribution:'test credit'})
+  assert.equal(ask().state.assets[0].approval.scope,'distribution')
+  assert.deepEqual(ask().review.distributionPending,[])
+  fs.writeFileSync(file,JSON.stringify({projectId:'copy',resources:[{kind:'spritesheet',id:'icon',asset}]}))
+  assert.deepEqual(ask().invalidAssets,[key])
+})
+
+test('Vite environment and config changes invalidate review without exposing their values',()=>{
+  const {root,ask}=setup()
+  for(const name of ['.env','.env.production','.env.development.local','vite.config.cts']){
+    const before=ask()
+    fs.writeFileSync(path.join(root,name),'VITE_ROUND_LENGTH=9999-private-fixture')
+    const after=ask()
+    assert.notEqual(after.version,before.version)
+    assert.ok(!JSON.stringify(after).includes('9999-private-fixture'))
+  }
+})
+
+test('export reports missing and duplicate models and rejects substituted bytes at a reviewed path',()=>{
+  const {root,act,ask}=setup()
+  const sha256=createHash('sha256').update('fixture').digest('hex')
+  const key='model:'+sha256
+  fs.mkdirSync(path.join(root,'public'))
+  fs.mkdirSync(path.join(root,'.maverick-room/models'),{recursive:true})
+  fs.writeFileSync(path.join(root,'.maverick-room/models',sha256+'.glb'),'fixture')
+  fs.writeFileSync(path.join(root,'public/room.json'),JSON.stringify({assets:[{id:'a',sha256}],actors:[{id:'player',asset:'a'}]}))
+  const model={path:'models/'+sha256+'.glb',sha256}
+  assert.deepEqual(reviewExport(ask(),[]).missingModels,[model.path])
+  assert.equal(reviewExport(ask(),[model]).summary.pendingRights,1)
+  act('asset',{key,sha256,source:'fixture',rights:'test',contentRevision:'1',provider:'local',cost:'0',rig:'none',materials:'none',lod:'none'})
+  act('approveAsset',{key,sha256,scope:'distribution',reason:'fixture',evidence:'private reference',attribution:'fixture'})
+  const report=reviewExport(ask(),[model,{...model,path:'extra.GLB'}])
+  assert.equal(report.summary.pendingRights,0)
+  assert.equal(report.indexedAssets[0].scope,'distribution')
+  assert.deepEqual(report.untrackedModels,['extra.GLB'])
+  assert.ok(!JSON.stringify(report).includes('private reference'))
+  assert.throws(()=>reviewExport(ask(),[{...model,sha256:'wrong'}]),/differs/)
 })

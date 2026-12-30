@@ -1,8 +1,9 @@
+import {browserSession,closeResources} from './browser-session.mjs'
+import {editorBrowser} from './editor-browser.mjs'
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
-import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -32,23 +33,11 @@ const server = http.createServer((request, response) => {
     response.end(fs.readFileSync(file));
   } catch { response.writeHead(404).end(); }
 });
-await new Promise(resolve => server.listen(4199, '127.0.0.1', resolve));
-const browserRoot = path.join(process.env.USERPROFILE ?? '', 'AppData', 'Local', 'ms-playwright');
-const browserVersion = fs.readdirSync(browserRoot).filter(name => name.startsWith('chromium_headless_shell-')).sort().at(-1);
-const browserPath = process.env.MAVERICK_CHROMIUM_PATH ?? path.join(browserRoot, browserVersion, 'chrome-headless-shell-win64', 'chrome-headless-shell.exe');
-const browser = spawn(browserPath, ['--no-sandbox', '--disable-gpu', '--no-proxy-server', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--remote-debugging-port=9233',
-  `--user-data-dir=${path.join(repo, '.artifacts', `built-wizard-chromium-${process.pid}`)}`, 'about:blank'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
-let browserErrors = '';
-browser.stderr.on('data', chunk => { browserErrors += chunk.toString(); });
-let targets;
-for (let attempt = 0; attempt < 100; attempt++) {
-  try { targets = await (await fetch('http://127.0.0.1:9233/json')).json(); break; }
-  catch { if (browser.exitCode !== null) break; await new Promise(resolve => setTimeout(resolve, 100)); }
-}
-if (!targets) { browser.kill(); server.close(); throw new Error(`Headless browser did not start: ${browserErrors.slice(-800)}`); }
-const target = targets.find(item => item.type === 'page');
-const socket = new WebSocket(target.webSocketDebuggerUrl);
-await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+let browser
+try {
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  browser=await browserSession(editorBrowser,false,{software:true,flags:['--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']})
+  const {socket}=browser
 let serial = 0;
 const pending = new Map(), errors = [];
 socket.onmessage = event => {
@@ -62,12 +51,11 @@ async function evaluate(expression) {
   if (response.result?.exceptionDetails) throw new Error(response.result.exceptionDetails.exception?.description ?? response.result.exceptionDetails.text);
   return response.result?.result?.value;
 }
-try {
   await send('Runtime.enable'); await send('Page.enable');
   if (expectVisualStarter) await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { window.__qaDrawnText = []; window.__qaWebAudioStarts = 0; const fill = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (...args) { window.__qaDrawnText.push(String(args[0])); if (window.__qaDrawnText.length > 400) window.__qaDrawnText.splice(0, 200); return fill.apply(this, args); }; const start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...args) { window.__qaWebAudioStarts++; return start.apply(this, args); }; })();` });
   if (expectAudio) await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { window.__qaAudioStarts = 0; window.__qaWebAudioStarts = 0; const sourceStart = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...args) { window.__qaAudioStarts++; window.__qaWebAudioStarts++; return sourceStart.apply(this, args); }; const mediaPlay = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function (...args) { window.__qaAudioStarts++; return mediaPlay.apply(this, args); }; })();` });
   if (expectAdvancedUi) await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { window.__qaSkinDraws = 0; const draw = CanvasRenderingContext2D.prototype.drawImage; CanvasRenderingContext2D.prototype.drawImage = function (...args) { if (args.length === 9 && args[1] === 0 && args[2] === 0 && args[3] === 4 && args[4] === 4 && args[5] === 300 && args[6] === 20) window.__qaSkinDraws++; return draw.apply(this, args); }; })();` });
-  await send('Page.navigate', { url: 'http://127.0.0.1:4199/games/demo/' });
+  await send('Page.navigate', { url: 'http://127.0.0.1:'+server.address().port+'/games/demo/' });
   await new Promise(resolve => setTimeout(resolve, 600));
   let page;
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -249,4 +237,4 @@ try {
   if (expectMixedScore) assert.equal(duringKey?.score, 5, `Mixed code/visual rule did not award score: ${JSON.stringify(duringKey)}`);
   if (expectRightScore) assert.equal(duringKey?.score, 5, `Code Studio wired input did not award score: ${JSON.stringify(duringKey)}`);
   console.log(JSON.stringify({ page, visualStarter, advancedUi, timeline, combat, isometric, interaction: checkTransition ? await evaluate('({ focus: document.activeElement?.tagName, keys: window.__qaKeys, score: window.__qaGame?.Scenes.get("starter")?.getVisualBehavior("mixed-rules")?.get("score") })') : undefined, audioStarts: expectAudio ? await evaluate('window.__qaAudioStarts') : undefined, webAudioStarts: expectAudio ? await evaluate('window.__qaWebAudioStarts') : undefined, duringKey, errors }));
-} finally { socket.close(); browser.kill(); server.close(); }
+} finally { await closeResources(browser,server) }

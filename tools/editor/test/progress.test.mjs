@@ -1,3 +1,7 @@
+import {after as afterFixtures} from 'node:test'
+import {temporaryScope} from '../../qa/temporary.mjs'
+const testFixtures=temporaryScope()
+afterFixtures(testFixtures.dispose)
 import test from 'node:test'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -9,7 +13,7 @@ import {playerOptions} from '../player-options-template.mjs'
 
 test('generated progress adapter migrates through three versions and rejects corrupt or invalid saves',async()=>{
   fs.mkdirSync('.artifacts',{recursive:true})
-  const root=fs.mkdtempSync(path.resolve('.artifacts/progress-'))
+  const root=testFixtures.directory(path.resolve('.artifacts/progress-'))
   const file=path.join(root,'PlayerOptions.mjs')
   const source=playerOptions({projectId:'island',savePolicy:'manual',resolution:'high'})
   fs.writeFileSync(file,ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText)

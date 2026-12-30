@@ -1,22 +1,8 @@
-import { openManagedProject } from './managed-project.mjs';
+import { readProjectFile, sha256, base64, openManagedProject } from './managed-project.mjs';
 
 const ROOT = 'src/content/fonts/';
 const validId = id => /^[a-z][a-z0-9-]*$/.test(id) && id !== 'default';
 function fail(message) { throw new Error(message); }
-async function fileAt(directory, relative) {
-  let current = directory; const parts = relative.split('/');
-  for (const part of parts.slice(0, -1)) current = await current.getDirectoryHandle(part);
-  return (await current.getFileHandle(parts.at(-1))).getFile();
-}
-async function hash(bytes) {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  return [...digest].map(byte => byte.toString(16).padStart(2, '0')).join('');
-}
-function base64(bytes) {
-  const array = new Uint8Array(bytes); let binary = '';
-  for (let offset = 0; offset < array.length; offset += 0x8000) binary += String.fromCharCode(...array.subarray(offset, offset + 0x8000));
-  return btoa(binary);
-}
 export function checkTrueType(bytes) {
   const view = new DataView(bytes), chars = (at, count) => String.fromCharCode(...new Uint8Array(bytes, at, count));
   if (bytes.byteLength < 12 || view.getUint32(0) !== 0x00010000) fail('Choose a TrueType .ttf font.');
@@ -41,12 +27,12 @@ export async function openFontProject(directory) {
 export async function readManagedFont(project, id) {
   const item = project.index.resources.find(resource => resource.kind === 'font' && resource.id === id && resource.format === 'maverick-font-v1');
   if (!item) fail(`Unknown managed font: ${id}`);
-  const [dataFile, fontFile] = await Promise.all([fileAt(project.directory, item.data), fileAt(project.directory, item.asset)]);
+  const [dataFile, fontFile] = await Promise.all([readProjectFile(project.directory, item.data), readProjectFile(project.directory, item.asset)]);
   const [dataBytes, fontBytes] = await Promise.all([dataFile.arrayBuffer(), fontFile.arrayBuffer()]);
   let style;
   try { style = JSON.parse(new TextDecoder().decode(dataBytes)); } catch (error) { fail(`Invalid font JSON for ${id}: ${error.message}`); }
   checkStyle(style); if (style.id !== id) fail(`Font ID mismatch for ${id}.`); checkTrueType(fontBytes);
-  project.fontRevisions.set(item.data, await hash(dataBytes)); project.fontRevisions.set(item.asset, await hash(fontBytes));
+  project.fontRevisions.set(item.data, await sha256(dataBytes)); project.fontRevisions.set(item.asset, await sha256(fontBytes));
   return { style, fontFile, dataPath: item.data, assetPath: item.asset };
 }
 export async function createFontSaveBundle(project, style, fontFile) {

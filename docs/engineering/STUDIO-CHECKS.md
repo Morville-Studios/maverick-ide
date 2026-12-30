@@ -2,12 +2,13 @@
 
 Use a clean IDE install, Node 22.12+ and Chrome or Edge. Set `CHROME_BIN` to the executable when needed. Use a published engine matching the IDE pin. For a local candidate, install the same archive in the IDE and set `MAVERICK_ARCHIVE` to its absolute path before running the checks. Use `MAVERICK_JOURNEY_OFFLINE=1` when the dependency cache is ready. Fixture installs use npm's executable from the parent npm script.
 
-## Optional smoke tests
+## Studio smoke tests
 
-Run `npm run test:studios` from the IDE root for all ten scenarios. To isolate failures select names, for example `npm run test:studios -- ac2 ac3 code`. Each script creates a disposable fixture or opens the standalone folder workflow. Browser checks use a private headless session on a dynamic port. There is no prerequisite browser tab, engine checkout, globally installed CLI or prebuilt tutorial copy.
+Run `npm run test:studios` from the IDE root for the [CI workflow](../../.github/workflows/ci.yml). To isolate failures select names, for example `npm run test:studios -- ac2 ac3 code`. Each script creates a disposable fixture or opens the standalone folder workflow. Browser checks use a private headless session on a dynamic port. There is no prerequisite browser tab, engine checkout, globally installed CLI or prebuilt tutorial copy.
 
 | Name | Fixture and observation |
 |---|---|
+| cleanup | Verify browser, socket, profile and server release after success, assertion failure, abort, timeout and cancellation during launch |
 | ac1 | Wizard, unavailable and denied folder access, browser creation and an 800 × 450 game served below /nested/game/ |
 | ac2 | Open a folder project, duplicate and rename managed objects |
 | ac3 | Sprite Studio and frame edits in the folder workflow |

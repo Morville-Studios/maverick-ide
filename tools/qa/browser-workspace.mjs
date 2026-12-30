@@ -1,17 +1,20 @@
+import {temporaryScope} from './temporary.mjs'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import assert from 'node:assert/strict'
 import {setTimeout as wait} from 'node:timers/promises'
 import {openHub} from '../../server.mjs'
-import {browserSession} from './browser-session.mjs'
+import {browserSession,closeResources} from './browser-session.mjs'
 import {editorBrowser} from './editor-browser.mjs'
 import {navigate} from './serve-ide-smoke.mjs'
 import {installRuntime,npm} from './journey-runtime.mjs'
 
 fs.mkdirSync('.artifacts',{recursive:true})
-const base=fs.mkdtempSync(path.resolve('.artifacts/hub-'))
-const outside=fs.mkdtempSync(path.join(os.tmpdir(),'maverick-ide-hub-'))
+const temporary=temporaryScope()
+try {
+const base=temporary.directory(path.resolve('.artifacts/hub-'))
+const outside=temporary.directory(path.join(os.tmpdir(),'maverick-ide-hub-'))
 const root=path.join(outside,'L’île test'),copy=path.join(base,'Independent fork')
 console.log('Disposable workspace',root,'copy',copy)
 for(const dir of [root,copy])fs.mkdirSync(dir)
@@ -55,13 +58,25 @@ try{
   await send('Runtime.enable')
   await send('Page.enable')
   await navigate(send,origin+'/new-project.html')
-  await js('el("destination").value='+JSON.stringify(root)+',el("template").value="visual-game",el("create").click()')
+  await js('el("template").value="room",el("template").onchange(),el("room-vr").click()')
+  assert.ok(await js('!el("vr-option").hidden && el("backend").disabled'))
+  await js('el("template").value="starter",el("template").onchange()')
+  assert.ok(await js('el("vr-option").hidden && !el("backend").disabled'))
+  await js('el("destination").value="D:/",window.showDirectoryPicker=async()=>{throw new DOMException("Cancelled","AbortError")},el("browse").click()')
+  await until('!el("browse").disabled')
+  assert.equal(await js('el("destination").value'),'D:/')
+  await js('window.showDirectoryPicker=async()=>{const dir=await navigator.storage.getDirectory();return dir.getDirectoryHandle(el("project-name").value,{create:true})},el("browse").click()')
+  await until('!el("browse").disabled && el("destination").value===el("project-name").value')
+  assert.ok(await js('el("next").hidden'))
+  await js('window.showDirectoryPicker=async()=>{throw Error("Unexpected second picker")},el("create").click()')
+  await until('!el("next").hidden && el("status").textContent.includes("Created and reopened")')
+  await js('el("destination").value='+JSON.stringify(root)+',el("destination").dispatchEvent(new Event("input"))'+',el("template").value="visual-game",el("create").click()')
   await until('!el("next").hidden')
   const playtest=path.join(root,'tools/playtest.mjs')
   const fixture=fs.readFileSync('tools/qa/scenario-fixture.mjs','utf8')
   fs.writeFileSync(playtest,fixture.replace('state.coins+=2','state.coins+=1'),{flag:'wx'})
   const deps=JSON.parse(fs.readFileSync(path.join(root,'package.json'))).devDependencies
-  assert.equal(deps['@morvillestudios/maverick'],'1.1.0')
+  assert.equal(deps['@morvillestudios/maverick'],'1.2.1')
   assert.ok(!JSON.stringify(deps).includes('@modelcontextprotocol'))
   installRuntime(root)
   await navigate(send,origin+'/projects.html')
@@ -70,10 +85,15 @@ try{
   await until('!el("actions").hidden&&!el("open").disabled')
   await js('el("open").click()')
   await until('!el("current").hidden')
+  fs.copyFileSync('tools/qa/fixtures/benchmark-plan.mjs',path.join(root,'bench.mjs'))
+  await js('window.confirm=()=>true,el("analysis").open=true,el("analysis-form").elements.file.value="bench.mjs",el("analysis-start").click()')
+  await until('el("analysis-result").querySelector("table")!==null||el("analysis-start").disabled===false')
+  assert.match(await js('el("analysis-status").textContent'),/Provisional/)
+  assert.ok(await js('el("analysis-result").textContent.includes("triangles")'))
   const url=await js('el("editor").href')
   assert.equal((await fetch(url)).status,200)
   const api=new URL('engine-api.json',url)
-  assert.equal((await (await fetch(api)).json()).version,'1.1.0')
+  assert.equal((await (await fetch(api)).json()).version,'1.2.1')
   await navigate(send,new URL('scenario.html',url).href)
   await js('el("load").click()')
   await until('!el("panels").hidden')
@@ -105,7 +125,15 @@ try{
   await js('el("run").click()')
   await until('el("status").textContent==="Matched · tick 4"')
   assert.equal(await js('el("download").disabled'),false)
+  const report=await js('JSON.parse(el("log").textContent)')
+  assert.equal(report.mode,'Game.beginReplay')
+  assert.equal(report.coverage.compared,4)
+  assert.equal(report.last.consumed,true)
   await snapshot('reward-fixed')
+  await js('el("run").click(),el("cancel").click()')
+  await until('el("status").textContent.startsWith("Cancelled")&&el("download").disabled')
+  await js('el("run").click()')
+  await until('el("status").textContent==="Matched · tick 4"')
   await js('el("replay").click()')
   await until('el("log").textContent.includes("recorded checkpoints")&&JSON.parse(el("state").textContent).gate===true')
   assert.equal(await js('JSON.parse(el("state").textContent).target'),false)
@@ -118,7 +146,7 @@ try{
   await until('el("status").textContent==="First divergence at tick 2"')
   fs.writeFileSync(recordFile,old)
   await navigate(send,new URL('creation.html',url).href)
-  await until('el("identity").textContent.includes("1.1.0")')
+  await until('el("identity").textContent.includes("1.2.1")')
   await js('el("feedback-play").closest("details").open=true,el("feedback-play").click()')
   await until('!!el("feedback-game").contentDocument?.querySelector("canvas")&&el("feedback-timing").textContent.includes("ms")')
   await js('el("feedback-still").click(),el("feedback-mark").click()')
@@ -159,17 +187,23 @@ try{
   assert.deepEqual(fs.readdirSync(path.join(root,'.maverick-ide')),['scenarios'])
   await js('el("apply").click()')
   await until('el("identity").textContent.includes("record 1")')
-  assert.match(await js('el("measurements").textContent'),/unmeasured/)
+  assert.match(await js('el("coverage").textContent'),/unmeasured/)
   await js('Array.from(el("measurement").querySelectorAll("input:not([type=checkbox]),textarea")).forEach(field=>field.value="fixture only"),el("measurement").requestSubmit()')
   await until('!el("apply").hidden')
   await js('el("apply").click()')
-  await until('el("measurements").textContent.includes("fixture only on fixture only")')
+  await until('el("observation-set").textContent.includes("fixture only on fixture only") && el("coverage-status").textContent.startsWith("1 / 9")')
+  await js('Array.from(el("creative-form").querySelectorAll("input,textarea")).forEach(field=>field.value="fixture"),el("creative-form").elements.decision.value="accepted",el("creative-form").requestSubmit()')
+  await until('!el("apply").hidden')
+  await js('el("apply").click()')
+  await until('el("creative-status").textContent.startsWith("Current")')
   const scene=path.join(root,'src/content/scenes/starter.scene.json')
   const original=fs.readFileSync(scene)
   await js('el("proposal").elements.scene.value="starter",el("proposal").elements.names.value="hero",el("proposal").elements.dx.value="3",el("proposal").requestSubmit()')
   await until('!el("commit-change").hidden')
   await js('window.confirm=()=>true,el("commit-change").click()')
   await until('el("commit-change").textContent.includes("inverse")')
+  assert.match(await js('el("creative-status").textContent'),/^Historical/)
+  assert.match(await js('el("observation-set").textContent'),/^Historical/)
   const moved=fs.readFileSync(scene)
   assert.notDeepEqual(moved,original)
   await js('el("commit-change").click()')
@@ -219,6 +253,6 @@ try{
   assert.deepEqual(errors,[])
   console.log('PASS project hub wizard, Unicode path, project selection, engine inventory, cancel, detach and independent Save As build')
 }finally{
-  browser?.close()
-  await hub.close()
+  await closeResources(browser,hub)
 }
+} finally { temporary.dispose() }

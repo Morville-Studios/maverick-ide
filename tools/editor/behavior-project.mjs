@@ -1,4 +1,4 @@
-import { openManagedProject } from './managed-project.mjs';
+import { readProjectFile, sha256, base64, openManagedProject } from './managed-project.mjs';
 import { validateVisualBehavior } from '@morvillestudios/maverick';
 
 const ROOT = 'src/content/behaviors/';
@@ -10,21 +10,6 @@ function checkProgram(program) {
   const extensions = Object.fromEntries(program.requiredExtensions.map(entry => [entry.id, { parameters: entry.parameters, run() {} }]));
   validateVisualBehavior(program, extensions);
 }
-async function fileAt(directory, relative) {
-  let handle = directory;
-  for (const part of relative.split('/').slice(0, -1)) handle = await handle.getDirectoryHandle(part);
-  return (await handle.getFileHandle(relative.split('/').at(-1))).getFile();
-}
-async function sha256(bytes) {
-  if (!globalThis.crypto?.subtle) fail('Secure browser context required for checked behavior edits.');
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  return Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
-}
-function base64(bytes) {
-  let binary = '';
-  for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-  return btoa(binary);
-}
 
 export async function openBehaviorProject(directory) {
   const project = await openManagedProject(directory);
@@ -33,7 +18,7 @@ export async function openBehaviorProject(directory) {
   project.sceneData = new Map();
   project.sceneRevisions = new Map();
   for (const item of project.index.resources.filter(resource => resource.kind === 'scene' && resource.data)) {
-    const bytes = await (await fileAt(directory, item.data)).arrayBuffer();
+    const bytes = await (await readProjectFile(directory, item.data)).arrayBuffer();
     project.sceneData.set(item.id, JSON.parse(new TextDecoder().decode(bytes)));
     project.sceneRevisions.set(item.data, await sha256(bytes));
   }
@@ -43,7 +28,7 @@ export async function openBehaviorProject(directory) {
 export async function readManagedBehavior(project, id) {
   const item = project.index.resources.find(resource => resource.kind === 'behavior' && resource.id === id && resource.format === 'maverick-behavior-v1');
   if (!item || item.data !== pathFor(id)) fail(`Unknown or noncanonical behavior: ${id}`);
-  const bytes = await (await fileAt(project.directory, item.data)).arrayBuffer();
+  const bytes = await (await readProjectFile(project.directory, item.data)).arrayBuffer();
   let program;
   try { program = JSON.parse(new TextDecoder().decode(bytes)); }
   catch (error) { fail(`${item.data}: invalid JSON: ${error.message}`); }

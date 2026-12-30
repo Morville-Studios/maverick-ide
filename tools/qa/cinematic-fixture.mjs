@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {setTimeout as wait} from 'node:timers/promises'
 import {preview} from 'vite'
-import {browserSession} from './browser-session.mjs'
+import {browserSession,closeResources} from './browser-session.mjs'
 import {playerSession} from './player-session.mjs'
 import {editorBrowser} from './editor-browser.mjs'
 
@@ -22,14 +22,21 @@ export async function cinematicFixture(base){
       const stream=canvas.captureStream(12)
       const recorder=new MediaRecorder(stream,{mimeType:'video/webm'})
       const chunks=[]
-      recorder.ondataavailable=e=>chunks.push(e.data)
+      recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)}
       const done=new Promise(resolve=>recorder.onstop=resolve)
-      recorder.start()
-      for(let i=0;i<16;i++){
+      // Under concurrent browser load the encoder may still be starting
+      // after the first pass. Keep drawing until timed slices arrive.
+      recorder.start(200)
+      for(let i=0;i<16||chunks.length<3;i++){
+        if(i===120){
+          recorder.stop()
+          stream.getTracks().forEach(track=>track.stop())
+          throw Error('No timed WebM output from the QA canvas encoder.')
+        }
         context.fillStyle='#15233e'
         context.fillRect(0,0,160,90)
         context.fillStyle='#8df3c5'
-        context.fillRect(12+i*8,35,20,20)
+        context.fillRect(12+(i%16)*8,35,20,20)
         await new Promise(resolve=>setTimeout(resolve,90))
       }
       recorder.stop()
@@ -37,14 +44,14 @@ export async function cinematicFixture(base){
       stream.getTracks().forEach(track=>track.stop())
       return Array.from(new Uint8Array(await new Blob(chunks).arrayBuffer()))
     })()`)
-  }finally{browser.close()}
+  }finally{await browser.close()}
   const entry=(file,bytes)=>{
     fs.writeFileSync(path.join(base,file),bytes,{flag:'wx'})
     return {file,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')}
   }
   const artifact={schemaVersion:1,kind:'cinematic',ownerProduct:'Cinemo',artifactId:'opening',sourceProject:'synthetic',
     revision:'test-1',approval:{status:'approved',evidence:'fixture-only'},license:'Original synthetic QA sample',
-    createdAt:new Date().toISOString(),engine:'1.1.0',files:{video:entry('sample.webm',Buffer.from(data)),
+    createdAt:new Date().toISOString(),engine:'1.2.1',files:{video:entry('sample.webm',Buffer.from(data)),
       captions:entry('sample.vtt',Buffer.from('WEBVTT\n\n00:00.000 --> 00:01.000\nThe relay begins.\n'))}}
   const file=path.join(base,'sample.json')
   fs.writeFileSync(file,JSON.stringify(artifact),{flag:'wx'})
@@ -80,5 +87,5 @@ export async function checkCinematic(root){
     })()`)
     assert.deepEqual(result,['opening',160,true,true,'The relay begins.'])
     console.log('PASS local synthetic cinematic, production playback, captions and stop')
-  }finally{browser?.close();await site.close()}
+  }finally{await closeResources(browser,site)}
 }

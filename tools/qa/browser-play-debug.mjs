@@ -1,8 +1,9 @@
+import {browserSession,closeResources} from './browser-session.mjs'
+import {editorBrowser} from './editor-browser.mjs'
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import { setTimeout as wait } from 'node:timers/promises';
 
 const editor = path.resolve('tools/editor');
@@ -21,27 +22,10 @@ const server = http.createServer((request, response) => {
 });
 await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
 fs.mkdirSync('.artifacts',{recursive:true});
-const profile = fs.mkdtempSync(path.resolve('.artifacts/play-debug-'));
-const binary = process.env.MAVERICK_CHROMIUM_PATH ?? (process.platform === 'win32' ?
-  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' : 'google-chrome');
-const child = spawn(binary,['--headless=new','--no-first-run','--remote-debugging-port=0','--user-data-dir='+profile,
-  'http://127.0.0.1:'+server.address().port+'/code-studio.html'],{ windowsHide:true,stdio:'ignore' });
-let socket, failure;
-child.on('error',error => { failure=error; });
+let browser
 try {
-  const portFile = path.join(profile,'DevToolsActivePort');
-  for(let i=0;i<100 && !failure && !fs.existsSync(portFile);i++)await wait(100);
-  if(failure)throw failure;
-  const port = parseInt(fs.readFileSync(portFile,'utf8'),10);
-  let target;
-  for (let i=0; i<100 && !target; i++) {
-    const targets = await (await fetch('http://127.0.0.1:'+port+'/json')).json();
-    target = targets.find(item=>item.type==='page' && item.url.endsWith('/code-studio.html'));
-    if (!target) await wait(100);
-  }
-  if (!target) throw Error('No Code Studio target');
-  socket = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((resolve,reject)=>{socket.onopen=resolve;socket.onerror=reject;});
+  browser=await browserSession(editorBrowser,false,{software:true,url:'http://127.0.0.1:'+server.address().port+'/code-studio.html'})
+  const {socket}=browser
   for (let i=0;i<100;i++) {
     const ready=await new Promise(resolve=>{
       socket.onmessage=({data})=>resolve(JSON.parse(data).result?.result?.value);
@@ -66,7 +50,7 @@ try {
   assert.deepEqual(result,{hits:['starter:draw'], retained:true, timing:5, cleared:true, restored:true});
   console.log('Code Studio drafts, draw breakpoint, hosted Play hooks and profile passed.');
 } finally {
-  socket?.close(); child.kill(); server.close();
+  await closeResources(browser,server)
 }
 
 async function exercise(files) {

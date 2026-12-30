@@ -1,10 +1,13 @@
 import {shareSimulation} from './room-sharing.js'
+import {budgetInspector,facialInspector} from './room-preview.mjs'
+import * as render from '@morvillestudios/maverick/render3d'
 import {roomPortraits} from './room-portraits.mjs'
 import {inspectRoute,navigationAvailable} from './room-navigation.mjs'
 import * as engine from '@morvillestudios/maverick/production'
 import {mountViewport} from '@morvillestudios/maverick/render3d'
 import {roomDisplay,mountParticleEditor3D,duplicateRoomObject,assetHash,castEntry,createRoomSimulation,starterRoom,validateRoom} from '@morvillestudios/maverick/production'
-import {roomInput} from '../../src/game/RoomBehavior.ts'
+import * as behavior from '../../src/game/RoomBehavior.ts'
+const {roomInput}=behavior
 
 const $=id=>document.getElementById(id)
 const view=mountViewport($('stage'),{studio:true})
@@ -124,6 +127,7 @@ async function post(data,path='room'){
 }
 function lock(){
   updateLookControls()
+  checkpointControls()
   for(const id of ['undo','redo','files','replace-model','stream-files','stream-distance','stream-bind','stream-clear','stream-prune','group','box','sphere','open','export','save'])$(id).disabled=busy||running
   $('undo').disabled||=!history.length
   $('redo').disabled||=!future.length
@@ -142,6 +146,49 @@ const portraits=roomPortraits({$,engine,loaded,post,action,draw,state:{
   get busy(){return busy},get running(){return running},get simulation(){return simulation}
 }})
 const {updateLookControls,saveLooks,portraitFrame}=portraits
+const faces=facialInspector({$,view,engine,draw,status})
+budgetInspector($)
+const captureState=Reflect.get(behavior,'captureRoomState')
+const restoreState=Reflect.get(behavior,'restoreRoomState')
+let checkpoint
+function checkpointControls(){
+  const reason=!simulation?.snapshot?'Requires Room snapshots in Maverick 1.2.1.':
+    room.landscape?.length?'Painted landscapes do not support snapshots.':
+    (captureState!==undefined||restoreState!==undefined)&&(typeof captureState!=='function'||typeof restoreState!=='function')?
+      'Export both captureRoomState and restoreRoomState in RoomBehavior.ts.':''
+  $('room-mark').disabled=!!reason||busy||running
+  $('room-restore').disabled=$('room-mark').disabled||!checkpoint
+  $('room-mark-status').textContent=reason||(checkpoint?'Captured tick '+checkpoint.world.tick:'No checkpoint')
+  $('room-mark-scope').textContent=captureState?'Includes game state from RoomBehavior.ts.':'Engine state only. Game scripts must restore their own progress.'
+  $('prepare-frame').disabled=busy||running||!simulation||!render.prepareFrameAsync
+}
+$('room-mark').onclick=()=>action(()=>{
+  checkpoint={world:simulation.snapshot(),script:structuredClone(captureState?.())}
+  status('Captured Room tick '+simulation.tick)
+})
+$('room-restore').onclick=()=>action(()=>{
+  if(!simulation.validateSnapshot(checkpoint.world))throw Error('Capture a new checkpoint for this Room.')
+  const previous=simulation.snapshot()
+  const script=structuredClone(captureState?.())
+  simulation.restore(checkpoint.world)
+  try{restoreState?.(structuredClone(checkpoint.script))}
+  catch(error){
+    simulation.restore(previous)
+    restoreState(script)
+    throw error
+  }
+  elapsed=0;last=undefined;keys.clear()
+  draw()
+  status('Restored Room tick '+simulation.tick)
+})
+$('prepare-frame').onclick=()=>action(async()=>{
+  const frame=portraitFrame()
+  faces.apply(frame,simulation.tick)
+  try{
+    await render.prepareFrameAsync(view,frame)
+    status('Prepared '+room.actors.length+' actors from '+room.assets.length+' models')
+  }finally{draw()}
+})
 const devicePack = Reflect.get(engine,'deviceCharacter3D')
 const chooseTier = Reflect.get(engine,'chooseCharacter3D')
 if(devicePack && chooseTier) {
@@ -279,15 +326,20 @@ function draw(){
     const actor=frame.actors?.find(a=>a.id===preview.stream.actorId)
     if(actor){actor.asset=preview.asset;delete actor.portrait}
   }
+  faces.apply(frame,simulation.tick)
   const render=()=>display.draw(frame,room.shading,room.particles,simulation.tick/60)
   const start=performance.now()
   const stats=profiler?profiler.measure(simulation.tick,render):render()
   const drawMs=profiler?.latest()?.submitMs??performance.now()-start
-  if(start-lastReport>350||!running){report();lastReport=start}
+  if(start-lastReport>350||!running){report();faces.inspect();lastReport=start}
   $('metrics').textContent='Tick '+simulation.tick+' · '+stats.draws+' draws · '+stats.triangles+' triangles · '+drawMs.toFixed(2)+' ms draw call · '+room.actors.length+' actors'
 }
-function reset(){
+function reset(keepCheckpoint=false){
   endPreview()
+  if(!keepCheckpoint){
+    checkpoint=undefined
+    faces.select(undefined,undefined)
+  }
   running=false;elapsed=0;last=undefined;keys.clear()
   $('play').textContent='Play'
   $('avoid-info').textContent=''
@@ -443,6 +495,7 @@ function inspect(){
   tree.replaceChildren();panel.replaceChildren()
   const node=room.nodes.find(n=>n.id===selected),actor=room.actors.find(a=>a.id===selected)
   const materials=actor && loaded.get(actor.asset)?.materials
+  faces.select(actor,actor&&loaded.get(actor.asset))
   $('replace-label').hidden=!actor
   $('portrait-panel').hidden=!(portraits.available && materials?.length)
   $('portrait-material').replaceChildren(...(materials||[]).map(name=>new Option(name,name)))
@@ -521,7 +574,22 @@ function inspect(){
       if(actor.control==='patrol')field('Patrol points (JSON)',JSON.stringify(actor.route),(r,v)=>target(r).route=JSON.parse(v))
       for(const clip of ['idle','walk','run','jump'])
         field(clip,actor[clip]??'',(r,v)=>target(r)[clip]=v||undefined,['',...loaded.get(actor.asset).clips.map(c=>c.name)])
-      button(panel,'Duplicate actor',()=>edit(r=>r.actors.push({...target(r),id:unique('actor'),control:'static'})))
+      if(engine.createRoomCharacters3D){
+        const character=r=>target(r).character??={}
+        field('Character priority',actor.character?.priority??'normal',(r,v)=>character(r).priority=v,['normal','interactive'])
+        if(!room.landscape?.length){
+          for(const [key,initial] of [['radius',.25],['height',1.8]])
+            field('Character '+key+' (m)',actor.character?.bounds?.[key]??initial,(r,v)=>{
+              const bounds=character(r).bounds??={radius:.25,height:1.8}
+              bounds[key]=v
+            })
+        }
+      }
+      button(panel,'Duplicate actor',()=>{
+        const next=structuredClone(room),id=unique('actor')
+        next.actors.push({...structuredClone(actor),id,control:'static'})
+        try{commit(next,id)}catch(error){status(error.message,true)}
+      }).title='Share the same model with an independent pose, control and collision bounds.'
     }
     button(panel,'Remove',()=>edit(r=>{
       r[list]=r[list].filter(n=>n.id!==selected)
@@ -644,11 +712,11 @@ for(const [id,from,to] of [['undo',history,future],['redo',future,history]])$(id
 }
 $('play').onclick=()=>{running=!running;last=undefined;$('play').textContent=running?'Pause':'Play';lock()}
 $('step').onclick=()=>{if(running)$('play').click();simulation.step();draw()}
-$('stop').onclick=reset
+$('stop').onclick=()=>reset(true)
 shareSimulation($,()=>({running,revision,tick:simulation?.tick,actors:room?.actors.length,nodes:room?.nodes.length,
   refused:busy||dirty||portraits.dirty||!!preview||!simulation}))
-$('avoid').onchange=reset
-window.onkeydown=e=>{if(!e.target.matches('input,select'))keys.add(e.code)}
+$('avoid').onchange=()=>{reset();inspect()}
+window.onkeydown=e=>{if(!e.target.matches('input,select,textarea'))keys.add(e.code)}
 window.onkeyup=e=>keys.delete(e.code)
 window.onblur=()=>keys.clear()
 function fit(){view.resize($('stage').clientWidth,$('stage').clientHeight,Math.min(devicePixelRatio,2)*Number($('resolution').value));draw()}

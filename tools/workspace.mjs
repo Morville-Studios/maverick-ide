@@ -1,4 +1,5 @@
 import {roomControl} from './room-control.mjs'
+import {analyzeGame} from './game-analysis.mjs'
 import {deliver} from './delivery.mjs'
 import {planMigration} from './migration.mjs'
 import {snapshot,copyProject,moveProject} from './project-lifecycle.mjs'
@@ -61,10 +62,19 @@ export function previewGame(options){
   const template=read(path.join(ide,'tools/editor/new-project-template.json'))
   return renderWizardProject(template,options)
 }
-export function createGame(input,options){
+export function wizardReceipt(rendered){
+  const files=rendered.files.map(({path:file,bytes})=>({
+    file,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')
+  }))
+  const sha256=createHash('sha256').update(JSON.stringify([rendered.directories,files])).digest('hex')
+  return {files,sha256}
+}
+export function createGame(input,options,expectedDigest){
   const root=canonical(input)
   if(fs.readdirSync(root).length)throw Error('Select an empty folder.')
   const rendered=previewGame(options)
+  if(expectedDigest!==undefined && wizardReceipt(rendered).sha256!==expectedDigest)
+    throw Error('Generated files changed. Preview the wizard options again.')
   const marker=path.join(root,'.maverick-init-in-progress.json')
   fs.writeFileSync(marker,JSON.stringify({projectId:rendered.projectId,files:rendered.files.map(f=>f.path)}),{flag:'wx'})
   const make=relative=>{
@@ -121,8 +131,14 @@ export function workspace({openGame,settings=path.join(os.homedir(),'.maverick-i
     if(busy)throw Error('A workspace operation is in progress.')
     busy=true
     try{
-      if(action==='lease'||action==='control'){
+      if(action==='lease'||action==='control'||action==='analysis'){
         if(!active||active.info.session!==session||!same(active.info.root,root))throw Error('Workspace grant revoked.')
+        if(action==='analysis'){
+          const project=inspect(root)
+          if(trust!==true||!project.ready||project.revision!==active.info.revision)
+            throw Error('Review the analysis input and reopen the project if its configuration changed.')
+          return await analyzeGame(root,options,signal)
+        }
         if(action==='control')return active.control.request(options,signal)
         return {id:active.info.id}
       }

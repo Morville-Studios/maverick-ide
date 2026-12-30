@@ -1,5 +1,5 @@
 // Run after building Management. Drive real keyboard commands in Chromium and Firefox.
-import {browserSession} from './browser-session.mjs'
+import {browserSession,closeResources} from './browser-session.mjs'
 import {createServer} from 'node:http'
 import {once} from 'node:events'
 import fs from 'node:fs'
@@ -33,7 +33,7 @@ try{
   for(const name of process.argv.length>2?process.argv.slice(2):Object.keys(browsers)){
     try{await exercise(name)}catch(error){console.error(name,error);process.exitCode=1}
   }
-}finally{server.close()}
+}finally{await closeResources(server)}
 
 async function exercise(name){
   const ff=name==='firefox'
@@ -185,6 +185,6 @@ async function exercise(name){
     assert.ok(await evaluate('document.querySelector("#canvas").getContext("2d").getImageData(0,64,300,64).data.some((n,i)=>i%4===0&&n>100)'))
     console.log('TrueType file decoded and rendered',path.basename(font))
   }finally{
-    close()
+    await close()
   }
 }

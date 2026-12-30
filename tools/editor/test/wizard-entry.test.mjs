@@ -1,3 +1,4 @@
+import {stopChild} from '../../browser-session.mjs'
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {createInterface} from 'node:readline'
@@ -7,7 +8,7 @@ test('a launch without a game opens the project hub and exposes the standalone w
   const child=spawn(process.execPath,['server.mjs','--no-open'],{
     stdio:['ignore','pipe','inherit'],windowsHide:true
   })
-  t.after(()=>child.kill())
+  t.after(()=>stopChild(child))
   const lines=createInterface({input:child.stdout})
   for await(const line of lines){
     if(!line.startsWith('Maverick IDE '))continue

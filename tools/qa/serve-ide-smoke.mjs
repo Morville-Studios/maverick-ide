@@ -1,3 +1,4 @@
+import {temporaryScope} from './temporary.mjs'
 import {gameBuildConfig} from '../editor/game-build-template.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -7,14 +8,14 @@ import {createServer} from 'vite'
 import {openGame} from '../../server.mjs'
 import {installRuntime,npm} from './journey-runtime.mjs'
 import {editorBrowser} from './editor-browser.mjs'
-import {browserSession} from './browser-session.mjs'
+import {browserSession,closeResources} from './browser-session.mjs'
 
 const repo=fileURLToPath(new URL('../../',import.meta.url))
 const artifacts=path.join(repo,'.artifacts')
 
 // Work only on disposable fixtures. Never edit the author's game or the pilot sources.
-function prepare(mode){
-  const root=path.join(fs.mkdtempSync(path.join(artifacts,'studios-')),'game')
+function prepare(mode,temporary){
+  const root=path.join(temporary.directory(path.join(artifacts,'studios-')),'game')
   if(mode==='management'){
     fs.cpSync(path.join(repo,'fixtures/management'),root,{recursive:true,
       filter:source=>!['node_modules','dist','.artifacts'].includes(path.basename(source))})
@@ -36,7 +37,7 @@ function prepare(mode){
 
 // Standalone Studios exercise folder-based editing without the save service.
 // Vite resolves the installed engine, including imports in inline module scripts.
-async function standalone(root,port){
+async function standalone(root,port,temporary){
   const files=new Map()
   if(root){
     const dist=path.join(root,'dist')
@@ -48,7 +49,7 @@ async function standalone(root,port){
   // Folder-only Studio pages still contain the hosted Play branch. Resolve
   // its optional dynamic import against a real wizard output.
   fs.mkdirSync(artifacts,{recursive:true})
-  const game=root??prepare('standalone')
+  const game=root??prepare('standalone',temporary)
   const server=await createServer({
     cacheDir:path.join(game,'node_modules/.vite-studio-qa'),
     optimizeDeps:{include:['@morvillestudios/maverick/production']},
@@ -71,7 +72,7 @@ async function standalone(root,port){
       }
     }]
   })
-  await server.listen()
+  try{await server.listen()}catch(error){await closeResources(server);throw error}
   return server
 }
 
@@ -89,21 +90,30 @@ export async function navigate(send,url){
 
 export async function studioCheck(mode,check){
   fs.mkdirSync(artifacts,{recursive:true})
-  const root=mode==='standalone'?undefined:prepare(mode)
-  const server=['standalone','nested'].includes(mode)?await standalone(root,0):await openGame(root)
-  let session
+  const temporary=temporaryScope()
+  let session,server
   try{
+    const root=mode==='standalone'?undefined:prepare(mode,temporary)
+    server=['standalone','nested'].includes(mode)?await standalone(root,0,temporary):await openGame(root)
     if(mode!=='service-api')session=await browserSession(editorBrowser)
     const origin='http://127.0.0.1:'+server.httpServer.address().port
     await check({root,origin,server,socket:session?.socket})
   }finally{
-    session?.close()
-    server.httpServer.closeAllConnections()
-    await server.close()
+    try{await closeResources(session,server)}finally{temporary.dispose()}
   }
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
-  const server=await standalone(undefined,4198)
-  console.log('Standalone Studios http://127.0.0.1:'+server.httpServer.address().port+'/editor/index.html')
+  const temporary=temporaryScope()
+  try{
+    const server=await standalone(undefined,4198,temporary)
+    try{
+      console.log('Standalone Studios http://127.0.0.1:'+server.httpServer.address().port+'/editor/index.html')
+      await new Promise(resolve=>{
+        process.once('SIGINT',resolve)
+        process.once('SIGTERM',resolve)
+        server.httpServer.once('close',resolve)
+      })
+    }finally{await closeResources(server)}
+  }finally{temporary.dispose()}
 }

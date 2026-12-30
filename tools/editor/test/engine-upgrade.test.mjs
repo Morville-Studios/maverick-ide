@@ -14,7 +14,7 @@ const version=require('../../../package.json').dependencies[engine]
 test('all project pins match the installed public module inventory',async()=>{
   const installed=projectEngine(fileURLToPath(new URL('../../../',import.meta.url)))
   const result=await inventory(installed)
-  assert.equal(version,'1.1.0')
+  assert.equal(version,'1.2.1')
   assert.equal(result.version,version)
   assert.equal(result.modules.length,Object.keys(installed.manifest.exports).length)
   assert.ok(result.modules.every(m=>m.members.length))
@@ -24,7 +24,10 @@ test('all project pins match the installed public module inventory',async()=>{
     assert.ok(production.members.some(m=>m.name===name&&!m.typeOnly),name)
   }
   const root=result.modules.find(m=>m.specifier===engine)
-  for(const name of ['SaveManager','createSaveMenu','GameAssetDelivery']) assert.ok(root.members.some(m=>m.name===name&&!m.typeOnly),name)
+  for(const name of ['SaveManager','createSaveMenu','GameAssetDelivery','FixedReplay','captureInputFrame','RuntimeDiagnostics','readGamePreferences','openSaveSession','FixedCadence']) assert.ok(root.members.some(m=>m.name===name&&!m.typeOnly),name)
+  const analysis=result.modules.find(m=>m.specifier===engine+'/analysis')
+  for(const name of ['benchmarkGame','draftGameRequirements','compareGameRequirements','inspectScenery3D','previewBudgets'])
+    assert.ok(analysis.members.some(m=>m.name===name&&!m.typeOnly),name)
   for(const name of ['management','circus','kungfu']){
     const pkg=require('../../../fixtures/'+name+'/package.json')
     assert.equal(pkg.devDependencies?.[engine]??pkg.dependencies?.[engine],version)
@@ -63,7 +66,7 @@ for(const orientation of ['hexagonal','staggered'])test(orientation+' editing pr
 
 import {inspectRoute} from '../room-navigation.mjs'
 import {starterRoom,validateRoom} from '@morvillestudios/maverick/production'
-import {RuntimeDiagnostics} from '@morvillestudios/maverick'
+import {RuntimeDiagnostics,FixedCadence} from '@morvillestudios/maverick'
 import {attachDiagnostics} from '../play-inspector.mjs'
 
 test('Room starter produces a checked game-owned scene and scoped graphics choices',()=>{
@@ -71,7 +74,10 @@ test('Room starter produces a checked game-owned scene and scoped graphics choic
   const result=renderWizardProject(manifest,options)
   const read=path=>Buffer.from(result.files.find(f=>f.path===path).bytes).toString()
   validateRoom(JSON.parse(read('public/room.json')))
-  assert.match(read('tools/room-entry.js'),/demo-room.*webgl2.*performance/)
+  const entry=read('tools/room-entry.js')
+  assert.match(entry,/storageKey = 'demo-room'/)
+  assert.match(entry,/backend: 'webgl2', profile: 'performance', initialResolution: 'high'/)
+  assert.ok(entry.indexOf('readGamePreferences(storageKey)') < entry.indexOf('mountGameShell(host'))
   assert.throws(()=>renderWizardProject(manifest,{...options,backend:'bad'}),/backend/)
   assert.throws(()=>renderWizardProject(manifest,{...options,startupScene:'title'}),/directly/)
 })
@@ -87,6 +93,21 @@ test('link inspection follows the engine reservation and does not mutate a room'
   assert.deepEqual(room,original)
 })
 
+test('optional detail cadence reduces scheduled updates while protected gameplay runs every tick',()=>{
+  const cadence=new FixedCadence(1/60)
+  const count=()=>{
+    const result=[0,0]
+    for(let tick=1;tick<=600;tick++){
+      const work=cadence.plan(tick,[{id:'main',protected:true,rate:'quarter'},{id:'sparkle',rate:'quarter'}])
+      work.forEach(({due},i)=>{if(due)result[i]++})
+    }
+    return result
+  }
+  assert.deepEqual(count(),[600,150])
+  cadence.reset()
+  assert.deepEqual(count(),[600,150])
+})
+
 test('Play connects built-in element timing and preserves game-owned diagnostics',()=>{
   const game={Elements:{}},scene={Elements:{diagnostics:new RuntimeDiagnostics()}}
   const meters=attachDiagnostics(game,[scene])
@@ -100,7 +121,7 @@ test('Play connects built-in element timing and preserves game-owned diagnostics
   assert.ok(scene.Elements.diagnostics)
 })
 
-test('1.1 services are optional, validate requirements and stay scoped to the game',()=>{
+test('1.2.1 services are optional, validate requirements and stay scoped to the game',()=>{
   const opts={projectName:'service-test',projectId:'island',width:640,height:360}
   const render=settings=>Object.fromEntries(renderWizardProject(manifest,{...opts,...settings}).files.map(f=>[f.path,Buffer.from(f.bytes).toString()]))
   const original=render({})
@@ -118,7 +139,8 @@ test('1.1 services are optional, validate requirements and stay scoped to the ga
   assert.match(services[file],/new SaveManager\('island', 3\)/)
   assert.match(services[file],/manual: 3/)
   assert.match(services[file],/validateDeviceRequirements\(\{"version":1/)
-  assert.match(services[file],/0\.65/)
+  assert.match(services['src/game/MyGame.ts'],/initialResolution:'low'/)
+  assert.doesNotMatch(services[file],/localStorage|dispatchEvent/)
   assert.match(services['vite.config.cjs'],/version.json/)
   assert.match(services['src/game/Detail.worker.ts'],/installStaticDetailWorker3D\(\)/)
   assert.match(services['src/game/Scenery.ts'],/batchScenery3D/)

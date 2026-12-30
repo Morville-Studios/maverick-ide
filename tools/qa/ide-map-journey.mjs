@@ -1,3 +1,4 @@
+import {temporaryScope} from './temporary.mjs'
 import assert from 'node:assert/strict';
 import { installRuntime, npm } from './journey-runtime.mjs';
 import { createHash, webcrypto } from 'node:crypto';
@@ -52,7 +53,9 @@ function map(id, orientation, sheetId, tileWidth, tileHeight, origin) {
 
 const artifacts = path.join(repo, '.artifacts');
 fs.mkdirSync(artifacts, { recursive: true });
-const root = path.join(fs.mkdtempSync(path.join(artifacts, 'ide-map-')), 'game');
+const temporary=temporaryScope()
+try {
+const root = path.join(temporary.directory(path.join(artifacts, 'ide-map-')), 'game');
 let stage = 'scaffold';
 try {
   console.log(`Map pilot fixture: ${root}`);
@@ -174,6 +177,6 @@ try {
   console.log(`PASS: flat maps and opt-in raised v2 map → rotated footprint → reopen/check → relative build (${root})`);
 } catch (error) {
   console.error(`FAIL at ${stage}: ${error.message}`);
-  console.error(`Fixture retained for inspection: ${root}`);
   process.exitCode = 1;
 }
+} finally { temporary.dispose() }

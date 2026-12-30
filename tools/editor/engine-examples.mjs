@@ -2,6 +2,32 @@
 // Only offer an example when its imports exist in the opened game's inventory.
 export const examples = [
   {
+    title:'Coordinate a save across tabs',
+    tip:'Capture the revision when progress is loaded. On changed, ask the player to reconcile. Keep existing synchronous slots separate.',
+    code:`import { openSaveSession } from '@morvillestudios/maverick'
+
+export async function campaign(gameId: string) {
+  const opened = await openSaveSession(gameId, 1, {
+    manual: ['campaign'],
+    validate: (v: unknown): v is { stage: number } => typeof v === 'object' && v !== null &&
+      'stage' in v && Number.isSafeInteger(v.stage)
+  })
+  if (!opened.ok) throw Error(opened.reason)
+  return opened.value // Load, save against the loaded revision, then close.
+}`
+  },
+  {
+    title:'Schedule optional cosmetics',
+    tip:'Call once per fixed update. Never skip simulation or scripted events. Reset after seeking.',
+    code:`import { FixedCadence } from '@morvillestudios/maverick'
+
+export const cosmetics = new FixedCadence(1 / 60)
+export function updateDetail(tick:number, draw:(elapsedSeconds:number)=>void) {
+  const [detail] = cosmetics.plan(tick, [{id:'sparkle',rate:'quarter'}])
+  if (detail.due) draw(detail.elapsedSeconds)
+}`
+  },
+  {
     title:'Batch fixed scenery and restore the original',
     tip:'Use one immutable cell. Compare draw counts before and after. Dispose the batch before editing the source.',
     code:`import { batchScenery3D } from '@morvillestudios/maverick/production'

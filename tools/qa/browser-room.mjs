@@ -1,3 +1,7 @@
+import {installedFixture} from './temporary.mjs'
+import {browserSession,closeResources} from './browser-session.mjs'
+import {editorBrowser} from './editor-browser.mjs'
+import {verifyRoomVR} from './room-vr.mjs'
 import os from 'node:os'
 import {devicePack} from './device-pack.mjs'
 import {stageRelayCast,relayMotion,recordRelayCast} from './relay-cast.mjs'
@@ -6,26 +10,29 @@ import {stageRelayCast,relayMotion,recordRelayCast} from './relay-cast.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { setTimeout as wait } from 'node:timers/promises'
 
 import { openGame } from '../../server.mjs'
 import { installRuntime } from './journey-runtime.mjs'
 
-const workspace=fs.mkdtempSync(path.join(os.tmpdir(),'Maverick Room QA – '))
+await installedFixture(path.join(os.tmpdir(),'Maverick Room QA – '),async workspace=>{
 const externalCast=process.argv[2]==='--signal-run'
 const pilot=externalCast||!process.argv[2]
 const synthetic=pilot&&!externalCast
 const root=pilot?path.join(workspace,'game'):fs.realpathSync(process.argv[2])
 if(pilot){
-  execFileSync(process.execPath,[fileURLToPath(new URL('./scaffold.mjs',import.meta.url)),root,'--project-id','room-pilot','--input-preset','all','--profile','performance','--static-detail','true','--character-streaming','true'])
+  execFileSync(process.execPath,[fileURLToPath(new URL('./scaffold.mjs',import.meta.url)),root,'--template','room','--project-id','room-pilot','--input-preset','all','--profile','performance','--room-vr','true','--static-detail','true','--character-streaming','true'])
+  // Preserve the generated beacon outside this disposable project so Studio
+  // still exercises first save, including the no-write preview checks.
+  fs.renameSync(path.join(root,'public/room.json'),path.join(workspace,'starter-room.json'))
   fs.copyFileSync(new URL('./fixtures/room/SignalRun.ts',import.meta.url),path.join(root,'src/game/RoomBehavior.ts'))
   fs.copyFileSync(new URL('./interaction-fixture.mjs',import.meta.url),path.join(root,'tools/interaction-preview.mjs'))
   fs.copyFileSync(new URL('./scenery-fixture.mjs',import.meta.url),path.join(root,'tools/scenery-preview.mjs'))
   assert.ok(!fs.existsSync(path.join(root,'tools/editor')))
   const dependencies=JSON.parse(fs.readFileSync(path.join(root,'package.json'))).devDependencies
-  assert.equal(dependencies['@morvillestudios/maverick'],'1.1.0')
+  assert.equal(dependencies['@morvillestudios/maverick'],'1.2.1')
   assert.ok(!JSON.stringify(dependencies).includes('@modelcontextprotocol'))
   for(const file of ['relay.mjs','relay.d.mts'])fs.copyFileSync(new URL('./fixtures/room/'+file,import.meta.url),path.join(root,'src/game',file))
   fs.copyFileSync(new URL('./fixtures/room/relay-test.mjs',import.meta.url),path.join(root,'tools/playtest.mjs'))
@@ -47,10 +54,9 @@ const actors=manifest?[manifest,...files('gameplay')]:['azure','amber'].map((nam
   fs.realpathSync(process.argv[index+3]??new URL('./fixtures/room/'+name+'.glb',import.meta.url)))
 assert.ok(!fs.existsSync(path.join(root,'public/room.json')),'Use a fresh project without an existing room')
 const {preview}=await import(pathToFileURL(path.join(root,'node_modules/vite/dist/node/index.js')).href)
-const profile=fs.mkdtempSync(path.join(workspace,'browser-'))
 const config={root,configFile:path.join(root,'vite.config.cjs'),logLevel:'error'}
 const address={host:'127.0.0.1',port:0}
-let dev,built,browser,socket,startError
+let dev,built,browser,socket
 const pending=new Map(),errors=[]
 let serial=0
 function send(method,params={}){
@@ -158,19 +164,9 @@ async function reviewFixtureRights(url){
 const origin=server=>'http://127.0.0.1:'+server.httpServer.address().port
 try{
   dev=await openGame(root)
-  const binary=process.env.MAVERICK_CHROMIUM_PATH??process.env.CHROME_BIN??process.env.EDGE??(process.platform==='win32'
-    ?'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe':'google-chrome')
-  browser=spawn(binary,['--headless=new','--edge-skip-compat-layer-relaunch','--no-first-run','--remote-debugging-port=0',
-    '--enable-unsafe-swiftshader','--use-angle=swiftshader','--user-data-dir='+profile,'about:blank'],
-    {windowsHide:true,stdio:'ignore'})
-  browser.on('error',error=>{startError=error})
-  const portFile=path.join(profile,'DevToolsActivePort')
-  for(let i=0;i<150&&!startError&&!fs.existsSync(portFile);i++)await wait(100)
-  if(startError)throw startError
-  const port=parseInt(fs.readFileSync(portFile,'utf8'),10)
-  const targets=await (await fetch('http://127.0.0.1:'+port+'/json')).json()
-  socket=new WebSocket(targets.find(t=>t.type==='page').webSocketDebuggerUrl)
-  await new Promise((resolve,reject)=>{socket.onopen=resolve;socket.onerror=reject})
+  browser=await browserSession(process.env.EDGE??editorBrowser,false,{software:true})
+  socket=browser.socket
+  const {profile}=browser
   socket.onmessage=event=>{
     const message=JSON.parse(event.data)
     if(message.method==='Runtime.exceptionThrown'){
@@ -210,6 +206,7 @@ try{
   await click('undo')
   assert.equal(await evaluate(count),baseline+1)
   await click('stairs')
+  if(synthetic)assert.equal(await evaluate("document.querySelector('#room-mark').disabled"),true)
   await click('avoid')
   assert.equal(await evaluate("document.querySelector('#avoid').checked"),true)
   await click('avoid')
@@ -240,6 +237,14 @@ try{
   const {nodeId}=await send('DOM.querySelector',{nodeId:documentNode.nodeId,selector:'#files'})
   await send('DOM.setFileInputFiles',{nodeId,files:actors})
   await until(count+'==='+ (baseline+3)+" && !document.querySelector('#save').disabled")
+  if(synthetic){
+    await evaluate("[...document.querySelectorAll('#fields button')].find(b=>b.textContent==='Duplicate actor').click()")
+    assert.equal(await evaluate(count),baseline+4)
+    await click('prepare-frame')
+    await until("document.querySelector('#status').textContent==='Prepared 3 actors from 2 models'")
+    await click('undo')
+    assert.equal(await evaluate(count),baseline+3)
+  }
   const setup=await evaluate(`(()=>{
     const buttons=[...document.querySelectorAll('#tree button')].slice(-2)
     const choose=index=>[...document.querySelectorAll('#tree button')].slice(-2)[index].click()
@@ -397,6 +402,25 @@ try{
   await until("document.getElementById('status').textContent==='Paused at tick 3'")
   assert.equal(await evaluate(tick),3)
   await evaluate("document.getElementById('breakpoint').value=''")
+  if(synthetic){
+    await click('room-mark')
+    await until("document.querySelector('#room-mark-status').textContent==='Captured tick 3'")
+    await click('play')
+    await send('Input.dispatchKeyEvent',{type:'keyDown',code:'KeyD',key:'d'})
+    await until("document.querySelector('#signal-run').dataset.step==='1'")
+    await send('Input.dispatchKeyEvent',{type:'keyUp',code:'KeyD',key:'d'})
+    await click('play')
+    assert.ok(await evaluate(tick)>3)
+    await click('room-restore')
+    await until("document.querySelector('#status').textContent==='Restored Room tick 3'")
+    assert.equal(await evaluate(tick),3)
+    assert.equal(await evaluate("document.querySelector('#signal-run').dataset.step"),'0')
+    await click('prepare-frame')
+    await until("document.querySelector('#status').textContent.startsWith('Prepared 2 actors')")
+    assert.equal(await evaluate(tick),3)
+    assert.equal(await evaluate("document.querySelector('#budget-panel').hidden"),false)
+    console.log('PASS Room snapshot, restoration and character preparation at tick 3')
+  }
   await click('stop')
   await click('step');assert.equal(await evaluate(tick),1)
   await click('play')
@@ -493,15 +517,13 @@ try{
     console.log('PASS standalone performance profile selected crowd tier')
   }
   if(pilot)await playRelay()
+  if(pilot)await verifyRoomVR({send,evaluate,until,navigate,click,url:origin(built)+'/'})
   const before=await evaluate('window.roomDraws')
   await until('window.roomDraws>'+before)
   assert.equal(await evaluate("document.querySelector('#game-root canvas').getContext('webgl2').getError()"),0)
   assert.deepEqual(errors,[])
   console.log('Checked web ZIP and preview rendered both imported models',archive.length,'bytes')
 }finally{
-  if(socket?.readyState===1)socket.send(JSON.stringify({id:++serial,method:'Browser.close'}))
-  else browser?.kill()
-  socket?.close()
-  await built?.close()
-  await dev?.close()
+  await closeResources(browser,built,dev)
 }
+})

@@ -1,3 +1,4 @@
+import {temporaryScope} from './temporary.mjs'
 import assert from 'node:assert/strict';
 import { installRuntime, npm } from './journey-runtime.mjs';
 import { createHash, webcrypto } from 'node:crypto';
@@ -69,7 +70,9 @@ class Fighter extends GameElement {
 
 const artifacts = path.join(repo, '.artifacts');
 fs.mkdirSync(artifacts, { recursive: true });
-const root = path.join(fs.mkdtempSync(path.join(artifacts, 'ide-frame-')), 'game');
+const temporary=temporaryScope()
+try {
+const root = path.join(temporary.directory(path.join(artifacts, 'ide-frame-')), 'game');
 let stage = 'scaffold';
 try {
   console.log(`Frame pilot fixture: ${root}`);
@@ -136,6 +139,6 @@ try {
   console.log(`PASS: managed nonuniform sprite/clip → scene/object → reopen/check → installed runtime → relative build (${root})`);
 } catch (error) {
   console.error(`FAIL at ${stage}: ${error.message}`);
-  console.error(`Fixture retained for inspection: ${root}`);
   process.exitCode = 1;
 }
+} finally { temporary.dispose() }

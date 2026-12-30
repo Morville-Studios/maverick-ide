@@ -1,11 +1,12 @@
+import {browserSession,closeResources} from './browser-session.mjs'
+import {editorBrowser} from './editor-browser.mjs'
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const url = 'http://127.0.0.1:4198/tutorial/18-visual-behavior.html';
-const tab = await (await fetch(`http://127.0.0.1:9233/json/new?${url}`, { method: 'PUT' })).json();
-if (!tab.webSocketDebuggerUrl) throw new Error('Edge debugger tab unavailable.');
-const socket = new WebSocket(tab.webSocketDebuggerUrl);
-await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+const browser=await browserSession(editorBrowser)
+try {
+const {socket}=browser
 let nextId = 0;
 const pending = new Map(), errors = [];
 socket.onmessage = event => {
@@ -49,8 +50,10 @@ await new Promise(resolve => setTimeout(resolve, 150));
 const state = await evaluate(`({ score: document.getElementById('visual-score-status').textContent, tint: document.getElementById('visual-tint-status').textContent, menu: document.getElementById('visual-menu-status').textContent, canvases: document.querySelectorAll('#visual-score-canvas canvas, #visual-tint-canvas canvas, #visual-move-canvas canvas, #visual-menu-canvas canvas').length })`);
 const shot = await send('Page.captureScreenshot', { format: 'png' });
 if (shot.result?.data) fs.writeFileSync('.artifacts/ac9-visual-behavior-tutorial.png', Buffer.from(shot.result.data, 'base64'));
-socket.close();
+
 assert.deepEqual(errors, []);
 assert.deepEqual(state, { score: 'Score: 10', tint: 'Color: orange', menu: 'Level active. Return to title to try again.', canvases: 4 });
 assert.ok(movedX > initialX, `The visual actor must move right (${initialX} → ${movedX}).`);
 console.log(JSON.stringify({ state, initialX, movedX, errors }, null, 2));
+
+} finally { await closeResources(browser) }

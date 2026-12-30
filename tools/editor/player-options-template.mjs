@@ -82,33 +82,55 @@ ${delivery ? `  const version = document.querySelector<HTMLMetaElement>('meta[na
   }` : ''}
   return {shell, checkpoint:()=>checkpoint()}
 }
-${resolution !== 'high' ? `
-// Use the shell's own selector so render settings and persistence agree.
-export function initialResolution(root: HTMLElement, storageKey: string) {
-  try {
-    if (JSON.parse(localStorage.getItem('maverick.graphics.'+storageKey) || '{}')?.scale != null) return
-  } catch { return }
-  const control = root.querySelector<HTMLSelectElement>('select[aria-label="Render scale"]')
-  if (control) {
-    control.value = '${resolution==='low'?'0.65':'0.8'}'
-    control.dispatchEvent(new Event('change'))
-  }
-}` : ''}`
+`
 }
 
-// Hash only the HTML entry and initial resources, never all future stages.
+// For an independently hosted launcher. Keep the bytes from one activation
+// together. The regular web page uses the shell's online repair flow.
+export function startupSource(id) {
+  return `import { GameAssetDelivery, type GameRevisionChange } from '@morvillestudios/maverick'
+
+export function startup(versionUrl: string, checkpoint: GameRevisionChange['checkpoint']) {
+  const compatibility = '${id}-progress-v3'
+  const delivery = new GameAssetDelivery({
+    gameId:'${id}', currentVersion:'launcher', versionUrl, requireManifest:true
+  })
+  const current = () => delivery.currentRevision(compatibility)
+  const install = (signal?: AbortSignal) => delivery.installRevision({compatibility, checkpoint, signal})
+  return {
+    current,
+    async open(signal?: AbortSignal) {
+      return (await current()) ?? install(signal)
+    },
+    install,
+    rollback: (signal?: AbortSignal) => delivery.rollbackRevision({compatibility, checkpoint, signal}),
+    dispose: () => delivery.dispose()
+  }
+}
+`
+}
+
+// Hash the HTML entry, static dependencies and initial Room assets.
 export function deliveryPlugin(id) {
   return `let gameRoot;
 const startupManifest = {
   name: 'game-startup-manifest',
   apply: 'build',
   configResolved(config) { gameRoot = config.root; },
+  buildStart() {
+    this.emitFile({type:'chunk',id:require('node:path').join(gameRoot,'src/game/Startup.ts'),
+      fileName:'startup.js',preserveSignature:'strict'});
+  },
   generateBundle: { order: 'post', handler(_, bundle) {
     const hash = data => require('node:crypto').createHash('sha256').update(data).digest('hex');
     const entry = bundle['index.html'];
     const html = String(entry.source);
-    const files = Object.values(bundle).filter(f => f !== entry && html.includes(f.fileName));
-    const startup = files.map(f => ({url:f.fileName,sha256:hash(f.type==='chunk'?f.code:f.source)}));
+    const files = new Set(Object.values(bundle).filter(f => f !== entry &&
+      (html.includes(f.fileName) || f.fileName.startsWith('models/') || f.fileName.startsWith('assets/loading-mark-'))));
+    for (const file of files) if (file.type === 'chunk') {
+      for (const name of [...file.imports,...(file.referencedFiles ?? [])]) if (bundle[name]) files.add(bundle[name]);
+    }
+    const startup = Array.from(files,f => ({url:f.fileName,sha256:hash(f.type==='chunk'?f.code:f.source)}));
     // Public files are copied outside the Rollup bundle. Use the scaffold's
     // guarded path so replacing only a Room changes the deployment version.
     const roomFile = require('./tools/room-files.cjs').roomPath(gameRoot);
@@ -117,7 +139,8 @@ const startupManifest = {
     const version = hash(html + JSON.stringify(startup));
     entry.source = html.replace('</head>', '<meta name="game-build" content="'+version+'"></head>');
     startup.unshift({url:'index.html',sha256:hash(entry.source)});
-    this.emitFile({type:'asset',fileName:'version.json',source:JSON.stringify({gameId:'${id}',version,startup})});
+    if (startup.length > 128) this.error('Keep at most 128 startup files. Load later scenes on demand.');
+    this.emitFile({type:'asset',fileName:'version.json',source:JSON.stringify({gameId:'${id}',compatibility:'${id}-progress-v3',version,startup})});
   }}
 };
 `

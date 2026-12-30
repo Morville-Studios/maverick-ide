@@ -22,6 +22,6 @@
   "devDependencies": {
     "typescript": "^5.0.4",
     "vite": "^8.4.4",
-    "@morvillestudios/maverick": "1.1.0"
+    "@morvillestudios/maverick": "1.2.1"
   }
 }

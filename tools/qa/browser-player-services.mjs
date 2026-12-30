@@ -1,3 +1,4 @@
+import {installedFixture} from './temporary.mjs'
 import {playerSession} from './player-session.mjs'
 // Run with npm run verify:player. Only create and operate on disposable games.
 import assert from 'node:assert/strict'
@@ -7,17 +8,103 @@ import {pathToFileURL} from 'node:url'
 import {createHash} from 'node:crypto'
 import {execFileSync} from 'node:child_process'
 import {setTimeout as wait} from 'node:timers/promises'
-import {browserSession} from './browser-session.mjs'
+import {browserSession,closeResources} from './browser-session.mjs'
 import {editorBrowser} from './editor-browser.mjs'
 import {installRuntime,npm} from './journey-runtime.mjs'
+import {examples} from '../editor/engine-examples.mjs'
+
+// The archived 1.1.0 engines wrote these records using the progress captured
+// by each release's generated game. Test the current menu on the same origin.
+async function checkSaveReleases(evaluate){
+  const first=await evaluate("localStorage.getItem('game:save:1')")
+  assert.ok(first)
+  const action=(slot,label)=>evaluate(`(()=>{
+    const dialog=document.querySelector('dialog')
+    const select=dialog.querySelector('[aria-label="Save slot"]')
+    select.selectedIndex=${slot-1}
+    select.dispatchEvent(new Event('change'))
+    const button=[...dialog.querySelectorAll('button')].find(b=>b.textContent==='${label}')
+    if(button.disabled)return false
+    button.click()
+    return dialog.textContent.includes('Game ${label==='Load'?'loaded':'saved'}.')
+  })()`)
+  // Load the populated record first so an ignored scene-only restore fails.
+  for(const [record,expected] of [
+    ['{"version":3,"savedAt":"2026-12-29T12:16:35.391Z","data":{"scene":"starter","score":37,"items":["old-key","lantern"]}}',
+      {scene:'starter',score:37,items:['old-key','lantern']}],
+    ['{"version":1,"savedAt":"2026-12-29T12:16:34.421Z","data":{"scene":"starter"}}',
+      {scene:'starter',score:0,items:[]}]
+  ]){
+    await evaluate(`localStorage.setItem('game:save:2',${JSON.stringify(record)})`)
+    assert.equal(await action(2,'Load'),true)
+    await wait(500)
+    assert.equal(await action(3,'Save'),true)
+    const current=JSON.parse(await evaluate("localStorage.getItem('game:save:3')"))
+    assert.equal(current.version,3)
+    assert.deepEqual(current.data,expected)
+    assert.equal(await evaluate("localStorage.getItem('game:save:2')"),record)
+    assert.equal(await evaluate("localStorage.getItem('game:save:1')"),first)
+    await evaluate("localStorage.removeItem('game:save:3')")
+  }
+  console.log('PASS 0.16.0 and 0.17.0 player records restored and saved separately on 0.18.0')
+}
+
+async function checkRevisions(evaluate,dist,metadata){
+  const manifest=path.join(dist,'version.json')
+  const original=fs.readFileSync(manifest)
+  const update={...metadata,version:'candidate'}
+  try{
+    const first=await evaluate(`(async()=>{
+      const {startup}=await import('/startup.js')
+      window.launcher=startup('./version.json',()=>window.safe===true)
+      window.safe=true
+      const installed=await launcher.open()
+      return [installed.version,installed.files.size,installed.files.has('index.html')]
+    })()`)
+    assert.deepEqual(first,[metadata.version,metadata.startup.length,true])
+    const corrupt=structuredClone(update)
+    corrupt.startup[0].sha256='0'.repeat(64)
+    fs.writeFileSync(manifest,JSON.stringify(corrupt))
+    assert.equal(await evaluate("launcher.install().then(()=>false,()=>true)"),true)
+    assert.equal(await evaluate("launcher.current().then(r=>r.version)"),metadata.version)
+    fs.writeFileSync(manifest,JSON.stringify(update))
+    assert.equal(await evaluate("window.safe=false;launcher.install().then(r=>r===undefined)"),true)
+    assert.equal(await evaluate("launcher.current().then(r=>r.version)"),metadata.version)
+    assert.equal(await evaluate("window.safe=true;launcher.install().then(r=>r.version)"),'candidate')
+    fs.writeFileSync(manifest,'invalid offline manifest')
+    assert.equal(await evaluate("launcher.rollback().then(r=>r.version)"),metadata.version)
+    assert.equal(await evaluate("launcher.open().then(r=>r.version)"),metadata.version)
+    await evaluate('launcher.dispose()')
+    console.log('PASS corrupt startup, declined update, activation, offline rollback and reopen')
+  }finally{fs.writeFileSync(manifest,original)}
+}
+
+async function checkSessions(evaluate){
+  const results=await evaluate(`(async()=>{
+    const {campaign}=await import('/src/game/ConcurrentExample.ts')
+    const a=await campaign('concurrent'),b=await campaign('concurrent')
+    try{
+      const first=await a.load('campaign'),second=await b.load('campaign')
+      const write=await a.save('campaign',first.value.revision,{stage:98})
+      const stale=await b.save('campaign',second.value.revision,{stage:1})
+      const remove=await b.delete('campaign',second.value.revision)
+      const saved=await b.load('campaign')
+      return [write.ok,stale.reason,remove.reason,saved.value.envelope.data.stage]
+    }finally{a.close();b.close()}
+  })()`)
+  assert.deepEqual(results,[true,'changed','changed',98])
+  console.log('PASS concurrent sessions rejected stale write and delete')
+}
 
 fs.mkdirSync('.artifacts',{recursive:true})
-const fixtures=fs.mkdtempSync(path.resolve('.artifacts/player-services-'))
+await installedFixture(path.resolve('.artifacts/player-services-'),async fixtures=>{
 for(const policy of ['manual','checkpoint','hardcore']){
   const root=path.join(fixtures,policy,'game')
   console.log('Player fixture',root)
   execFileSync(process.execPath,['tools/qa/scaffold.mjs',root,'--static-detail','true','--save-policy',policy,'--resolution','medium','--device-score','true','--delivery','true'])
   installRuntime(root)
+  if(policy==='manual')fs.writeFileSync(path.join(root,'src/game/ConcurrentExample.ts'),
+    examples.find(e=>e.code.includes('openSaveSession')).code)
   npm(['test'],root)
   npm(['run','build'],root)
   const dist=path.join(root,'dist')
@@ -53,6 +140,10 @@ for(const policy of ['manual','checkpoint','hardcore']){
       `})
       await send('Page.navigate',{url:'http://127.0.0.1:'+server.httpServer.address().port+'/'})
       await ready()
+      if(policy==='manual'){
+        if(production)await checkRevisions(evaluate,dist,metadata)
+        else await checkSessions(evaluate)
+      }
       const state=await evaluate(`(()=>{
         const el=document.querySelector('dialog')
         const button=label=>[...el.querySelectorAll('button')].find(b=>b.textContent===label||b.getAttribute('aria-label')===label)
@@ -114,11 +205,12 @@ for(const policy of ['manual','checkpoint','hardcore']){
         return dialog.textContent.includes('Game loaded.')
       })()`),true)
       await wait(500)
+      if(policy==='manual')await checkSaveReleases(evaluate)
       assert.deepEqual(errors,[])
     } finally {
-      browser?.close()
-      await server.close()
+      await closeResources(browser,server)
     }
   }
 }
 console.log('PASS: manual, checkpoint and hardcore, preview and production menus, save, reload, restore and verified production repair')
+})

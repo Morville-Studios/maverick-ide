@@ -105,12 +105,31 @@ fieldset{min-width:0;margin:10px 0;padding:8px;border:1px solid #52717e}fieldset
 <button data-scenery="authored">Authored</button><button data-scenery="worker">Worker</button><button data-scenery="batch">Batch</button>
 <button data-scenery="original">Undo</button><button id="cell-close">Release</button>
 <div id="cell-stage"></div><pre id="cell-report" style="white-space:pre-wrap"></pre></details>
+<details id="room-checkpoints"><summary>Simulation checkpoint</summary>
+<small>Pause a flat Room to keep one checkpoint in this tab. Edits clear it. <span id="room-mark-scope"></span></small>
+<div class="row"><button id="room-mark">Capture</button><button id="room-restore">Restore</button></div>
+<output id="room-mark-status" aria-live="polite"></output>
+</details>
+<details id="face-panel" hidden><summary>Facial playback</summary>
+<small>Preview one mesh on the selected actor. Enter keys in Room ticks. A weight of 1 drives the full target. Changing actors clears the preview.</small>
+<label>Mesh<select id="face-mesh"></select></label>
+<label>Target<select id="face-target"></select></label>
+<label>Keys (JSON)<textarea id="face-keys" rows="4" style="width:100%">[{"frame":0,"weight":0},{"frame":30,"weight":1},{"frame":60,"weight":0}]</textarea></label>
+<button id="face-start">Bind preview</button><button id="face-clear">Clear</button>
+<pre id="face-report" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+</details>
+<details id="budget-panel" hidden><summary>Preview budgets</summary>
+<small>Load JSON with score, requirements, plan and optional observations from the same display profile. Review the engine’s advice before changing any settings. No authored values are changed.</small>
+<label>Measured preview plan<input type="file" accept=".json" id="budget-file"></label>
+<pre id="budget-report" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+</details>
 <details id="graphics"><summary>Preview &amp; diagnostics</summary>
 <label>Resolution<select id="resolution"><option value=".5">Low</option><option value=".75">Medium</option><option value="1" selected>High</option></select></label>
 <small>Studio uses WebGL2 for cinematic shading and particles. Compare the current base frame without Studio effects in a separate graphics session.</small>
 <label><input type="checkbox" id="avoid"> Preview actor collisions on painted terrain</label><small id="avoid-info" role="status"></small>
 <button id="compare">Compare backends</button>
 <button id="inspect-frame">Inspect paused frame</button>
+<button id="prepare-frame" title="Pause and warm the current WebGL2 base frame. Preparation may briefly block the driver.">Prepare characters</button>
 <pre id="frame-details" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
 <p id="batch-notes"></p><pre id="report" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
 </details>

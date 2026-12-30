@@ -1,5 +1,6 @@
 import {randomUUID,createHash} from 'node:crypto'
 import {spawn} from 'node:child_process'
+import {stopChild} from './browser-session.mjs'
 import path from 'node:path'
 import fs from 'node:fs'
 
@@ -36,15 +37,17 @@ export function checks(root){
     return job
   }
   function status(input){
-    const {child,timer,...result}=lookup(input)
+    const {child,timer,stopping,...result}=lookup(input)
     return {...result}
   }
-  function cancel(input){
+  async function cancel(input){
     const job=lookup(input)
     if(job.status==='running'){
       job.status='cancelling'
-      job.child.kill()
+      clearTimeout(job.timer)
+      job.stopping=stopChild(job.child,true)
     }
+    await job.stopping
     return status(input)
   }
   function start({kind,projectId,revision,correlationId}){
@@ -54,10 +57,14 @@ export function checks(root){
     const file=path.join(root,script)
     if(path.relative(file,fs.realpathSync(file)))throw Error('External check tool.')
     const jobId=randomUUID()
-    const child=spawn(process.execPath,[file,...args],{cwd:root,stdio:['ignore','pipe','pipe'],windowsHide:true})
+    const child=spawn(process.execPath,[file,...args],{cwd:root,stdio:['ignore','pipe','pipe'],windowsHide:true,detached:process.platform!=='win32'})
     const job={jobId,kind,projectId,revision,correlationId,child,status:'running',output:'',timeoutMs:120000}
     jobs.set(jobId,job)
-    job.timer=setTimeout(()=>{job.status='timed out';child.kill()},job.timeoutMs)
+    job.timer=setTimeout(()=>{
+      job.status='timed out'
+      job.stopping=stopChild(child,true)
+      job.stopping.catch(error=>{job.output=error.message})
+    },job.timeoutMs)
     for(const stream of [child.stdout,child.stderr]){
       stream.setEncoding('utf8')
       stream.on('data',chunk=>{job.output=(job.output+chunk).slice(-16000)})
@@ -71,5 +78,5 @@ export function checks(root){
     })
     return status(job)
   }
-  return {start,status,cancel,close(){for(const job of jobs.values())if(job.child)cancel(job)}}
+  return {start,status,cancel,close(){return Promise.all([...jobs.values()].filter(job=>job.child).map(cancel))}}
 }

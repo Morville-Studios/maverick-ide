@@ -14,10 +14,8 @@ const types={html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'te
 // script expressions, browser profiles or paths cross the tool boundary.
 export async function playtestBuild(snapshot,keys,signal){
   signal.throwIfAborted()
-  const browser=await browserSession(editorBrowser)
+  const browser=await browserSession(editorBrowser,false,{signal})
   const {send,evaluate,errors}=playerSession(browser)
-  const close=()=>browser.close()
-  signal.addEventListener('abort',close,{once:true})
   let missing=0,blocked=0
   async function respond({requestId,request}){
     const url=new URL(request.url)
@@ -69,7 +67,6 @@ export async function playtestBuild(snapshot,keys,signal){
     const capture=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})
     return {image:Buffer.from(capture.data,'base64'),diagnostics:{exceptions:errors.length,missing,blocked,keys}}
   }finally{
-    signal.removeEventListener('abort',close)
-    close()
+    await browser.close()
   }
 }

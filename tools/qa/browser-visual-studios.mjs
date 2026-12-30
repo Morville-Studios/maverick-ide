@@ -1,9 +1,10 @@
+import {browserSession,closeResources} from './browser-session.mjs'
+import {editorBrowser} from './editor-browser.mjs'
 import { sceneEditorFiles } from './editor-files.mjs';
 import installProjectTools from '../../packages/create-maverick/lib/install-project-tools.cjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
@@ -44,23 +45,12 @@ const { maverickIdeService } = require(path.join(project, 'tools/editor/ide-serv
 const server = await vite.createServer({ root: project, configFile: false, plugins: [maverickIdeService()],
   cacheDir: path.join(repo, '.artifacts', `visual-studios-vite-${process.pid}`), optimizeDeps: { force: true },
   server: { host: '127.0.0.1', port: 0, hmr: false } });
+let browser
+try {
 await server.listen();
 const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
-const browserRoot = path.join(process.env.USERPROFILE ?? '', 'AppData', 'Local', 'ms-playwright');
-const version = fs.readdirSync(browserRoot).filter(name => name.startsWith('chromium_headless_shell-')).sort().at(-1);
-const binary = process.env.MAVERICK_CHROMIUM_PATH ?? path.join(browserRoot, version, 'chrome-headless-shell-win64', 'chrome-headless-shell.exe');
-const browser = spawn(binary, ['--no-sandbox', '--disable-gpu', '--no-proxy-server', '--remote-debugging-port=9247',
-  `--user-data-dir=${path.join(repo, '.artifacts', `visual-studios-chromium-${process.pid}`)}`, 'about:blank'],
-{ windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
-let stderr = ''; browser.stderr.on('data', chunk => { stderr += chunk.toString(); });
-let targets;
-for (let i = 0; i < 100; i++) {
-  try { targets = await (await fetch('http://127.0.0.1:9247/json')).json(); break; }
-  catch { if (browser.exitCode !== null) break; await new Promise(resolve => setTimeout(resolve, 100)); }
-}
-if (!targets) throw new Error(`Browser did not start: ${stderr.slice(-800)}`);
-const socket = new WebSocket(targets.find(item => item.type === 'page').webSocketDebuggerUrl);
-await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+  browser=await browserSession(editorBrowser,false,{software:true,flags:[]})
+  const {socket}=browser
 let serial = 0; const pending = new Map(), exceptions = [];
 socket.onmessage = event => {
   const message = JSON.parse(event.data);
@@ -127,7 +117,5 @@ try {
 } finally {
   fs.writeFileSync(generatedPath, originals.get(generatedPath)); fs.writeFileSync(indexPath, originals.get(indexPath));
   for (const [target, bytes] of backups) if (bytes) fs.writeFileSync(target, bytes); else fs.unlinkSync(target);
-  socket.close(); browser.kill(); server.httpServer.closeAllConnections();
-  await Promise.race([server.close(), new Promise(resolve => setTimeout(resolve, 2000))]);
 }
-process.exit(0);
+} finally { await closeResources(browser,server) }

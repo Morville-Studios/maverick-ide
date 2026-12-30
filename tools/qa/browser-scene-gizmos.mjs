@@ -1,9 +1,9 @@
-import { editorBrowser, editorBrowserFlags } from './editor-browser.mjs';
+import {browserSession,closeResources} from './browser-session.mjs'
+import {editorBrowser} from './editor-browser.mjs'
 import { sceneEditorFiles } from './editor-files.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -51,20 +51,12 @@ const vite = await import(pathToFileURL(path.join(project, 'node_modules/vite/di
 const server = await vite.createServer({ root: project, configFile: path.join(project, 'vite.config.cjs'),
   cacheDir: path.join(repo, '.artifacts', `scene-vite-cache-${process.pid}`), optimizeDeps: { force: true },
   server: { host: '127.0.0.1', port: 0 } });
+let browser
+try {
 await server.listen();
 const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
-const browser = spawn(editorBrowser, [...editorBrowserFlags, process.argv.includes('--compact') ? '--window-size=800,720' : '--window-size=1440,960', '--remote-debugging-port=9233',
-  `--user-data-dir=${path.join(repo, '.artifacts', `scene-gizmos-chromium-${process.pid}`)}`, 'about:blank'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
-let browserErrors = '';
-browser.stderr.on('data', chunk => { browserErrors += chunk.toString(); });
-let targets;
-for (let attempt = 0; attempt < 100; attempt++) {
-  try { targets = await (await fetch('http://127.0.0.1:9233/json')).json(); break; }
-  catch { if (browser.exitCode !== null) break; await new Promise(resolve => setTimeout(resolve, 100)); }
-}
-if (!targets) throw new Error(`Browser did not start: ${browserErrors.slice(-800)}`);
-const socket = new WebSocket(targets.find(item => item.type === 'page').webSocketDebuggerUrl);
-await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+  browser=await browserSession(editorBrowser,false,{software:true,flags:[process.argv.includes('--compact') ? '--window-size=800,720' : '--window-size=1440,960']})
+  const {socket}=browser
 let serial = 0;
 const pending = new Map(), exceptions = [];
 socket.onmessage = event => {
@@ -164,6 +156,5 @@ try {
   fs.writeFileSync(sourceScene, originalScene);
   fs.writeFileSync(markerPath, originalMarker);
   for (const [target, bytes] of editorBackups) if (bytes) fs.writeFileSync(target, bytes); else fs.unlinkSync(target);
-  socket.close(); browser.kill(); server.httpServer.closeAllConnections();
-  await Promise.race([server.close(), new Promise(resolve => setTimeout(resolve, 2000))]);
 }
+} finally { await closeResources(browser,server) }

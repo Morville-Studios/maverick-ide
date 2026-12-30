@@ -1,3 +1,4 @@
+import {temporaryScope} from './temporary.mjs'
 import {gameBuildConfig} from '../editor/game-build-template.mjs'
 import {installRuntime} from './journey-runtime.mjs'
 import { execFileSync } from 'node:child_process';
@@ -11,7 +12,9 @@ if (!['circus', 'kungfu', 'management'].includes(pilot)) throw new Error('Pass c
 const repo = path.resolve('.');
 const source = path.join(repo, 'fixtures', pilot);
 fs.mkdirSync(path.join(repo, '.artifacts'), { recursive: true });
-const root = path.join(fs.mkdtempSync(path.join(repo, '.artifacts', `ide-packed-${pilot}-`)), 'game');
+const temporary=temporaryScope()
+try {
+const root = path.join(temporary.directory(path.join(repo, '.artifacts', `ide-packed-${pilot}-`)), 'game');
 fs.mkdirSync(root, { recursive: true });
 for (const name of ['src', 'index.html', 'package.json', 'tsconfig.json', 'maverick.project.json']) {
   fs.cpSync(path.join(source, name), path.join(root, name), { recursive: true });
@@ -39,3 +42,4 @@ assert.equal(checked.index.schemaVersion, pilot === 'management' ? 6 : 5);
   execFileSync(process.execPath, [...flags, 'tools/qa/browser-editor-journey.mjs', root], { cwd: repo, stdio: 'inherit' });
 }
 console.log(JSON.stringify({ pilot, root, resources: checked.index.resources.length }, null, 2));
+} finally { temporary.dispose() }

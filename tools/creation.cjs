@@ -1,5 +1,6 @@
 'use strict'
 const {assets,fingerprint,records}=require('./creation-records.cjs')
+const {contentDigest}=require('./content-digest.cjs')
 const fs=require('node:fs')
 const path=require('node:path')
 const {randomUUID,createHash}=require('node:crypto')
@@ -34,7 +35,11 @@ function context(root){
   const index=read('maverick.project.json')
   const id=JSON.parse(index).projectId
   const engine=JSON.parse(read('node_modules/@morvillestudios/maverick/package.json')).version
-  return {id,engine,revision:digest(index)}
+  const inputs=contentDigest(root,['maverick.project.json','package.json','package-lock.json',
+    'index.html','tsconfig.json','vite.config.cjs','vite.config.ts','vite.config.js','vite.config.mjs','vite.config.mts','vite.config.cts',
+    '.env','.env.local','.env.development','.env.development.local','.env.production','.env.production.local',
+    'src','public','tools','.maverick-room/models'])
+  return {id,engine,revision:digest(index),content:digest(JSON.stringify([id,engine,inputs]))}
 }
 function initial(){
   return {schema:1,brief:{},features:[],qa:[],assets:[],issues:[],
@@ -47,15 +52,18 @@ function readState(root){
   const files=fs.existsSync(dir)?fs.readdirSync(dir).filter(name=>/^\d{9}\.json$/.test(name)).sort():[]
   const project=context(root)
   const last=files.at(-1)
-  if(!last)return {dir,sequence:0,project,version:'new',state:initial()}
+  const version=previous=>digest(previous+':'+project.content)
+  if(!last)return {dir,sequence:0,project,previous:'new',version:version('new'),state:initial()}
   if(Number(last.slice(0,9))!==files.length)throw Error('Incomplete creation history.')
   const file=path.join(dir,last)
   if(!fs.lstatSync(file).isFile())throw Error('Invalid history record.')
   const raw=fs.readFileSync(file)
   const record=JSON.parse(raw)
   if(record.state?.schema!==1)throw Error('Unknown creation ledger schema.')
-  return {dir,sequence:files.length,project,version:digest(raw),state:record.state,last:record.receipt}
+  const previous=digest(raw)
+  return {dir,sequence:files.length,project,previous,version:version(previous),state:record.state,last:record.receipt}
 }
+const buildStages=['implementation','verification','delivery']
 function change(state,input,receipt){
   const {operation}=input
   if(operation==='brief'){
@@ -82,6 +90,7 @@ function change(state,input,receipt){
     stage.status='not started'
     stage.evidence=[]
     delete stage.decision
+    delete stage.reviewedProject
     delete stage.scope
   }else if(operation==='define'){
     if(stage.status!=='not started')throw Error('Revise the stage before editing its definition.')
@@ -99,7 +108,7 @@ function change(state,input,receipt){
     if(stage.attempts>budget)throw Error('Attempt budget exhausted. Review the failure and approve a larger budget.')
     stage.status='active'
   }else if(operation==='evidence'){
-    if(stage.status!=='active')throw Error('Start this stage first.')
+    if(!['active','needs review'].includes(stage.status))throw Error('Start this stage first.')
     stage.evidence.push({...receipt,note:text(input.note)})
   }else if(['pause','cancel','block','review'].includes(operation)){
     if(stage.status!=='active'&&!(operation==='block'&&stage.status==='needs review'))throw Error('Stage is not active.')
@@ -112,24 +121,57 @@ function change(state,input,receipt){
       throw Error('Reapprove prerequisite stages first.')
     if(['assets','verification','delivery'].includes(stage.id)&&state.assets.some(asset=>!asset.approval))
       throw Error('Approve the current rights for each tracked asset first.')
+    if(!stage.evidence.some(e=>e.project?.id===receipt.project.id&&
+      (!buildStages.includes(stage.id)||e.project.content===receipt.project.content)))
+      throw Error('Attach evidence for the current revision before approval.')
+    if(['verification','delivery'].includes(stage.id)&&state.creativeReview?.decision==='changes requested')
+      throw Error('Resolve the creative review first.')
     stage.decision=text(input.reason)
+    stage.reviewedProject=receipt.project
+    delete stage.note
     stage.status='approved'
     stage.locked=true
   }else throw Error('Unknown stage operation.')
   stage.updated=receipt.at
 }
+function reviewStatus(state,project,available){
+  const decision=state.creativeReview
+  const current=decision&&!decision.superseded&&decision.project.content===project.content
+  const distributionPending=available.filter(a=>!state.assets.some(r=>r.key===a.key&&
+    r.approval?.actor==='owner'&&r.approval.scope==='distribution'&&r.approval.evidence&&r.approval.attribution)).map(a=>a.key)
+  const sessions=(state.measurements??[]).filter(m=>m.actor==='owner'&&m.report&&m.actions&&m.project?.content===project.content)
+  return {creative:!decision?'pending':current?decision.decision:'historical',distributionPending,
+    pcSessions:sessions.filter(m=>m.device==='pc').length,
+    wornSessions:sessions.filter(m=>m.device==='headset'&&m.worn===true).length}
+}
 function creation(root,input,{owner=true,board}={}){
-  const {dir,sequence,project,version,state,last}=readState(root)
+  const {dir,sequence,project,version,previous,state,last}=readState(root)
+  for(const stage of state.stages){
+    if(stage.status!=='approved')continue
+    const reviewed=stage.reviewedProject
+    const changed=(reviewed??last?.project)?.id!==project.id||
+      (buildStages.includes(stage.id)&&reviewed?.content!==project.content)
+    if(changed){
+      stage.status='needs review'
+      stage.locked=false
+      stage.note='Project or content changed. Review the current revision before accepting again.'
+    }
+  }
   const available=assets(root)
   const missingRights=available.filter(a=>(a.expected||a.required)&&!state.assets.some(record=>record.key===a.key)).map(a=>a.key)
   const invalidAssets=[]
   for(const entry of state.assets){
     let matches=false
-    try{matches=fingerprint(root,entry.key,available).sha256===entry.sha256}catch{ /* Missing assets also need review. */ }
+    try{
+      const current=fingerprint(root,entry.key,available)
+      const uses=new Set((entry.uses??[]).map(use=>JSON.stringify(use)))
+      matches=entry.project?.id===project.id&&current.file===entry.file&&current.sha256===entry.sha256&&
+        (current.uses??[]).every(use=>uses.has(JSON.stringify(use)))
+    }catch{ /* Missing assets also need review. */ }
     if(!matches||entry.status){
       invalidAssets.push(entry.key)
       delete entry.approval
-      entry.status='File changed or missing. Review rights again.'
+      entry.status='Project, file or usage changed. Review rights again.'
     }
   }
   if(invalidAssets.length||missingRights.length){
@@ -142,7 +184,7 @@ function creation(root,input,{owner=true,board}={}){
   const view={sequence,project,version,state,last,invalidAssets,missingRights}
   if(input.mode==='ask'){
     if(input.asset)return fingerprint(root,input.asset,available)
-    return {...view,available}
+    return {...view,available,review:reviewStatus(state,project,available)}
   }
   if(input.version!==version||input.revision!==project.revision||input.projectId!==project.id)
     throw Error('Stale plan or project revision. Reload and review.')
@@ -154,8 +196,8 @@ function creation(root,input,{owner=true,board}={}){
     if(!stage)throw Error('Unknown stage.')
     receipt.stage=stage.id
     require('./board-fixture.cjs').sync(stage,input,receipt,board)
-  }else if(['asset','approveAsset','retireAsset','style','measurement','issue','triage'].includes(input.operation)){
-    if(!owner&&['approveAsset','retireAsset','measurement','triage'].includes(input.operation))throw Error('Human decision required.')
+  }else if(['asset','approveAsset','retireAsset','style','measurement','issue','triage','creativeReview'].includes(input.operation)){
+    if(!owner&&['approveAsset','retireAsset','measurement','triage','creativeReview'].includes(input.operation))throw Error('Human decision required.')
     records(root,state,input,receipt,text)
     if(['asset','style'].includes(input.operation)){
       for(const stage of state.stages){
@@ -165,10 +207,18 @@ function creation(root,input,{owner=true,board}={}){
       }
     }
   }else change(state,input,receipt)
+  if(['style','brief'].includes(input.operation)&&state.creativeReview)state.creativeReview.superseded=true
+  if(input.operation==='creativeReview'&&input.decision==='changes requested'){
+    for(const stage of state.stages.filter(s=>['verification','delivery'].includes(s.id)&&s.status==='approved')){
+      stage.status='needs review'
+      stage.locked=false
+      stage.note='Review the requested creative changes.'
+    }
+  }
   view.available=available
-  if(input.mode==='plan')return {...view,preview:true,receipt}
+  if(input.mode==='plan')return {...view,preview:true,receipt,review:reviewStatus(state,project,available)}
   if(input.mode!=='act'||input.approved!==true)throw Error('Review and approve the change before applying.')
-  const raw=JSON.stringify({previous:version,receipt,state},null,2)+'\n'
+  const raw=JSON.stringify({previous,receipt,state},null,2)+'\n'
   if(Buffer.byteLength(raw)>2*1024*1024)throw Error('Plan exceeds size limit.')
   fs.mkdirSync(dir,{recursive:true})
   checkDir(dir)

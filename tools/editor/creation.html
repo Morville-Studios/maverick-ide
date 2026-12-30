@@ -13,6 +13,12 @@ button,summary{cursor:pointer}button:hover,button[aria-current=true]{border-colo
 aside button{text-align:left;margin-bottom:9px}small,output{display:block;color:#abc1dc}
 h1,h2{margin:8px 0}label{display:block;margin:10px 0}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:400px;overflow:auto}
+select{max-width:100%}output,#pending-rights,#distribution{overflow-wrap:anywhere}
+details+details{margin-top:12px}
+.review-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:0 16px}
+#coverage{border-collapse:collapse;width:100%;table-layout:fixed;font-size:14px}
+#coverage td,#coverage th{padding:8px 4px;border-bottom:1px solid #40546f;text-align:left;overflow-wrap:anywhere}
+#coverage td[data-tested=true]{color:#74dcce}
 #status{color:#ffcd82}#apply{background:#74dcce;color:#062b32;font-weight:bold}
 @media(max-width:690px){main{grid-template-columns:1fr}body{padding:12px}}
 </style></head>
@@ -32,23 +38,46 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:400px;overflow:auto}
 </select></label>
 <div id="fields"></div><button>Plan stage change</button></form></section>
 </main>
+<details><summary>Creative review</summary>
+<p>Record the creator’s decision for these saved game files. This decision covers presentation and play. Review distribution rights separately for each asset.</p>
+<output id="creative-status"></output>
+<form id="creative-form">
+<div class="review-grid">
+<label>Reviewer<input required maxlength="160" name="reviewer"></label>
+<label>Decision<select required name="decision"><option value="">Choose a decision</option><option value="changes requested">Request changes</option><option value="accepted">Accept this revision</option></select></label>
+<label>Studio playthrough and findings<textarea required name="studio"></textarea></label>
+<label>Standalone build ID and playthrough findings<textarea required name="standalone"></textarea></label>
+<label>Appearance and style<textarea required name="appearance"></textarea></label>
+<label>Movement and animation<textarea required name="motion"></textarea></label>
+<label>Framing and readability<textarea required name="framing"></textarea></label>
+<label>Navigation and controls<textarea required name="controls"></textarea></label>
+</div>
+<label>Missed inputs, recovery and restart<textarea required name="recovery"></textarea></label>
+<button>Preview creative decision</button></form>
+<details><summary>Last recorded decision</summary><pre id="creative-history"></pre></details></details>
 <details><summary>Art direction and asset rights</summary>
 <form id="style-form"><label>Reference board or project path<input name="reference" required></label><label>Scale and units<input name="units" required></label><label>Palette, lighting and shape language<textarea name="direction" required></textarea></label><button>Plan style guide</button></form>
 <h2>Project and Room assets</h2><p>Review fixed models, streamed tiers and portrait maps by digest. A shared file needs one rights record. Retiring a record preserves the file and earlier decisions.</p><label>Asset <select id="asset"></select></label><button id="inspect">Check file</button><output id="hash"></output>
-<form id="license" hidden></form><div id="retire-records"></div><div id="pending-rights" role="status"></div><pre id="rights"></pre></details>
+<form id="license" hidden></form><div id="retire-records"></div><div id="pending-rights" role="status"></div><output id="distribution"></output><pre id="rights"></pre></details>
 <details><summary>Performance evidence</summary>
 <p>Record a representative play session with its build and settings. Device Score in Maverick 1.1 measures a PC. Automatic game benchmarking and requirements generation await an engine release.</p>
 <form id="measurement">
 <label>Device<select name="device"><option value="pc">PC</option><option value="headset">Headset</option></select></label>
-<label><input name="worn" type="checkbox" style="width:auto"> I tested this build wearing the headset</label>
+<label id="worn-label" hidden><input name="worn" type="checkbox" style="width:auto"> I tested this build wearing the headset</label>
 <label>Hardware and browser<input required name="hardware"></label>
 <label>Build ID or content revision<input required name="build"></label>
 <label>Profile<select name="profile"><option>performance</option><option>balanced</option><option>quality</option></select></label>
 <label>Resolution<select name="resolution"><option>low</option><option>medium</option><option>high</option></select></label>
-<label>Scene and actions<input name="scene" required></label>
-<label>Observed performance, comfort and report reference<textarea name="observations" required></textarea></label>
+<label>Scene<input name="scene" required></label>
+<label>Actions performed<input name="actions" required></label>
+<label>Report reference<input name="report" required></label>
+<label>Observed performance and comfort<textarea name="observations" required></textarea></label>
 <button>Plan observation</button></form>
-<pre id="measurements"></pre></details>
+<output id="device-status"></output>
+<label>Observed build, device and scene <select id="observation-set"></select></label>
+<output id="coverage-status"></output>
+<table id="coverage"><thead><tr><th>Profile</th><th>Low</th><th>Medium</th><th>High</th></tr></thead><tbody></tbody></table>
+<details><summary>Recorded sessions and report references</summary><pre id="measurements"></pre></details></details>
 <details><summary>Playtest feedback</summary>
 <p>Open the trusted game preview to inspect recent errors and frame timing. Recordings include the game canvas only. Enable voice separately. Downloads stay local. Stop or close the preview when finished.</p>
 <button id="feedback-play">Play preview</button><button id="feedback-close" disabled>Close preview</button>

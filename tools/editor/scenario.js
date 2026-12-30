@@ -1,14 +1,17 @@
 const $=id=>document.getElementById(id)
-let view,tick=0,generation=0,lastRun
+let view,tick=0,generation=0,lastRun,pending
+function interrupt(){pending?.abort();generation++}
 function action(fn){
   return async()=>{
-    const id=++generation
+    interrupt()
+    const id=generation
     try{await fn(id)}catch(error){if(id===generation)$('status').textContent=error.message}
   }
 }
 async function call(action,data={}){
   const body={projectId:view?.projectId,version:view?.version,action,...data}
-  const response=await fetch('/__maverick/ide/scenario',{method:'POST',headers:{'Content-Type':'application/json','X-Maverick-IDE':'1'},body:JSON.stringify(body)})
+  pending=new AbortController()
+  const response=await fetch('/__maverick/ide/scenario',{signal:pending.signal,method:'POST',headers:{'Content-Type':'application/json','X-Maverick-IDE':'1'},body:JSON.stringify(body)})
   const result=await response.json()
   if(!response.ok)throw Error(result.error)
   return result
@@ -46,7 +49,8 @@ $('load').onclick=action(async id=>{
     button.textContent=name
     button.onclick=()=>{
       $('sequence').value+=($('sequence').value.trim()?'\n':'')+name
-      generation++
+      interrupt()
+      tick=0
     }
     $('actions').append(button)
   }
@@ -77,37 +81,54 @@ function show(result,input){
   tick=result.log.length
   $('state').textContent=JSON.stringify(result.state,null,2)
   $('log').textContent=JSON.stringify({tick,...result,state:undefined},null,2)
-  $('status').textContent=result.divergence?'First divergence at tick '+result.divergence.tick:result.passed?'Matched · tick '+tick:'Assertion failed'
+  const detail=result.error||result.last?.reason||result.last?.unsupported?.join(', ')
+  if(result.divergence){
+    const {from,to,tick:exact}=result.divergence
+    $('status').textContent=exact===undefined?'Divergence between ticks '+from+' and '+to:'First divergence at tick '+exact
+  }else if(!result.passed&&result.assertions.some(test=>!test.passed)){
+    $('status').textContent='Assertion failed'
+  }else{
+    $('status').textContent=result.passed?'Matched · tick '+tick:
+      result.status+' · attempted tick '+result.tick+(detail?' · '+detail:'')
+  }
 }
 async function advance(id,n){
   const input=scenario()
-  if(n<input.actions.length)input.expected={}
+  if(n===0||n<input.actions.length)input.expected={}
   input.actions=input.actions.slice(0,n)
   const data=await call('run',{scenario:input})
   if(id===generation)show(data.result,data.scenario)
 }
-$('panels').oninput=()=>{generation++;tick=0}
+$('panels').oninput=()=>{interrupt();tick=0}
 $('reset').onclick=action(id=>advance(id,0))
 $('step').onclick=action(id=>advance(id,tick+1))
 $('run').onclick=action(async id=>{
   const input=scenario(),end=input.actions.length
   const {trace,result}=await call('run',{scenario:input,trace:true})
   if(id!==generation)return
-  if(trace){
+  if(trace&&!result.traceTruncated&&result.status==='completed'){
     for(const frame of trace){
       if(frame.tick<=tick||frame.tick===end)continue
-      const actions=input.actions.slice(0,frame.tick)
-      show({state:frame.state,log:result.log.slice(0,frame.tick),assertions:[],passed:true},{...input,actions,expected:{}})
+      tick=frame.tick
+      $('download').disabled=true
+      $('state').textContent=JSON.stringify(frame.state,null,2)
+      $('log').textContent=JSON.stringify(result.log.slice(0,tick),null,2)
       $('status').textContent='Inspecting step '+frame.tick+' of '+end
       await new Promise(resolve=>setTimeout(resolve,100))
       if(id!==generation)return
     }
-    show(result,input)
-    return
   }
-  do{await advance(id,Math.min(tick+1,end))}while(id===generation&&tick<end)
+  show(result,input)
 })
-$('pause').onclick=()=>{generation++;$('status').textContent='Paused after '+tick+' actions'}
+$('pause').onclick=()=>{interrupt();$('status').textContent='Paused after '+tick+' actions'}
+$('cancel').onclick=()=>{
+  interrupt()
+  tick=0
+  lastRun=undefined
+  $('download').disabled=true
+  $('state').textContent=$('log').textContent=''
+  $('status').textContent='Cancelled · ready to restart'
+}
 $('save').onclick=action(async id=>{
   const name=$('name').value
   const data=await call('save',{name,scenario:scenario(),approved:true})

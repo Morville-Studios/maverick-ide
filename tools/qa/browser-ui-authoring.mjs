@@ -1,3 +1,5 @@
+import {browserSession,closeResources} from './browser-session.mjs'
+import {editorBrowser} from './editor-browser.mjs'
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,12 +11,9 @@ if (!root.includes(`${path.sep}.artifacts${path.sep}`) || !fs.existsSync(path.jo
 }
 const require = createRequire(import.meta.url);
 const { applyOperation, validate } = require('../../packages/create-maverick/lib/project.cjs');
-const targets = await (await fetch('http://127.0.0.1:9233/json')).json();
-const target = targets.find(item => item.type === 'page' && item.url.startsWith('http://localhost:5173/'))
-  ?? targets.find(item => item.type === 'page' && item.url.startsWith('http://127.0.0.1:4198/'));
-if (!target) throw new Error('No Maverick browser tab is available.');
-const socket = new WebSocket(target.webSocketDebuggerUrl);
-await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+const browser=await browserSession(editorBrowser)
+try {
+const {socket}=browser
 let serial = 0;
 const pending = new Map(), errors = [];
 socket.onmessage = event => {
@@ -89,7 +88,9 @@ const played = await evaluate(`(async () => {
   return { x, canvas, stopped: document.querySelectorAll('#play-root canvas').length,
     status: document.getElementById('editor-status').textContent };
 })()`);
-socket.close();
+
 assert.equal(played.x, 260); assert.equal(played.canvas, 1); assert.equal(played.stopped, 0);
 assert.deepEqual(errors, []);
 console.log(JSON.stringify({ edited: { layout: edited.layout, x: edited.x, dirty: edited.dirty, status: edited.status }, played, errors }, null, 2));
+
+} finally { await closeResources(browser) }

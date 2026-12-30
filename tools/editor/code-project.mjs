@@ -1,23 +1,8 @@
-import { openManagedProject } from './managed-project.mjs';
+import { readProjectFile, sha256, base64, openManagedProject } from './managed-project.mjs';
 
 const fixedPaths = ['src/main.ts', 'src/main.js'];
 const authoredPattern = /^src\/(?:game|content\/systems)\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*\.[cm]?[jt]s$/;
 function fail(message) { throw new Error(message); }
-async function fileAt(directory, relative) {
-  let current = directory;
-  const parts = relative.split('/');
-  for (const part of parts.slice(0, -1)) current = await current.getDirectoryHandle(part);
-  return (await current.getFileHandle(parts.at(-1))).getFile();
-}
-async function hash(bytes) {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  return Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
-}
-function base64(bytes) {
-  let result = '';
-  for (let at = 0; at < bytes.length; at += 0x8000) result += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-  return btoa(result);
-}
 async function authoredPaths(directory, prefix) {
   const found = [];
   let handle = directory;
@@ -44,7 +29,7 @@ export async function openCodeProject(directory) {
   for (const prefix of ['src/game', 'src/content/systems']) for (const relative of await authoredPaths(directory, prefix)) paths.add(relative);
   const available = [];
   for (const relative of paths) {
-    try { await fileAt(directory, relative); available.push(relative); }
+    try { await readProjectFile(directory, relative); available.push(relative); }
     catch (error) {
       if (error?.name === 'NotFoundError' || error?.code === 'ENOENT') {
         if (project.index.resources.some(item => item.script === relative)) throw new Error(`${relative}: indexed script is missing`, { cause: error });
@@ -58,10 +43,10 @@ export async function openCodeProject(directory) {
 
 export async function readCodeSource(project, relative) {
   if (!project?.codePaths?.includes(relative)) fail(`Unknown authored source path: ${String(relative)}`);
-  const bytes = await (await fileAt(project.directory, relative)).arrayBuffer();
+  const bytes = await (await readProjectFile(project.directory, relative)).arrayBuffer();
   if (bytes.byteLength > 1024 * 1024) fail(`${relative}: source exceeds 1 MiB editor limit`);
   const source = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-  project.codeRevisions.set(relative, await hash(bytes));
+  project.codeRevisions.set(relative, await sha256(bytes));
   return { path: relative, source };
 }
 

@@ -1,8 +1,8 @@
-import { editorBrowser, editorBrowserFlags } from './editor-browser.mjs';
+import {browserSession,closeResources} from './browser-session.mjs'
+import {editorBrowser} from './editor-browser.mjs'
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
@@ -43,20 +43,12 @@ const { maverickIdeService } = require(path.join(project, 'tools/editor/ide-serv
 const server = await vite.createServer({ root: project, configFile: false, plugins: [maverickIdeService()],
   cacheDir: path.join(repo, '.artifacts', `timeline-vite-${process.pid}`), optimizeDeps: { force: true },
   server: { host: '127.0.0.1', port: 0, hmr: false } });
+let browser
+try {
 await server.listen();
 const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
-const browser = spawn(editorBrowser, [...editorBrowserFlags, '--remote-debugging-port=9233',
-  `--user-data-dir=${path.join(repo, '.artifacts', `timeline-chromium-${process.pid}`)}`, 'about:blank'],
-{ windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
-let stderr = ''; browser.stderr.on('data', chunk => { stderr += chunk.toString(); });
-let targets;
-for (let i = 0; i < 100; i++) {
-  try { targets = await (await fetch('http://127.0.0.1:9233/json')).json(); break; }
-  catch { if (browser.exitCode !== null) break; await new Promise(resolve => setTimeout(resolve, 100)); }
-}
-if (!targets) throw new Error(`Browser did not start: ${stderr.slice(-800)}`);
-const socket = new WebSocket(targets.find(item => item.type === 'page').webSocketDebuggerUrl);
-await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+  browser=await browserSession(editorBrowser,false,{software:true,flags:[]})
+  const {socket}=browser
 let serial = 0; const pending = new Map(), exceptions = [];
 socket.onmessage = event => {
   const message = JSON.parse(event.data);
@@ -142,6 +134,5 @@ try {
 } finally {
   if (!keepBehavior) fs.writeFileSync(behaviorPath, original);
   for (const [target, bytes] of backups) if (bytes) fs.writeFileSync(target, bytes); else fs.unlinkSync(target);
-  socket.close(); browser.kill(); server.httpServer.closeAllConnections();
-  await Promise.race([server.close(), new Promise(resolve => setTimeout(resolve, 2000))]);
 }
+} finally { await closeResources(browser,server) }

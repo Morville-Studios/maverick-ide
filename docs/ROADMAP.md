@@ -1,34 +1,53 @@
 # Maverick IDE roadmap — AI-first game creation workspace
 
-The source baseline is [Maverick IDE 0.17.0](RELEASE-0.17.0.md) with Maverick 1.1.0. IDE and engine versions advance independently. Reconcile the [IDE specification](SPEC-MAVERICK-IDE.md), [delivery gates](engineering/IDE-DELIVERY.md), [MCP/skills architecture](AI-MCP-SKILLS.md) and [competitive review](AI-GAME-WORKFLOW-COMPETITORS.md). Historical AC1–9 evidence retains its original scope.
+The source baseline is [Maverick IDE 0.18.0](RELEASE-0.18.0.md) with Maverick 1.2.1. IDE and engine versions advance independently. Reconcile the [IDE specification](SPEC-MAVERICK-IDE.md), [delivery gates](engineering/IDE-DELIVERY.md), [MCP/skills architecture](AI-MCP-SKILLS.md) and [competitive review](AI-GAME-WORKFLOW-COMPETITORS.md). Historical AC1–9 evidence retains its original scope.
+
+## Maverick 1.2.1 integration
+
+The [upgrade report](MAVERICK-1.2.md) covers the published 1.2.1 dependency and wizard, [replay and MCP](SCENARIO-REPLAY-121.md), [measured requirements and audits](GAME-ANALYSIS.md), [Room editing](ROOM-1.2.md), save conflicts and startup recovery. Existing projects retain their pins until an explicit migration to a separate folder. Continue collecting qualified gameplay measurements and worn headset evidence.
 
 ## Next roadmap
 
-On 28 December 2026 the owner deferred the following three decisions and tests from the 0.17.0 IDE source freeze. They remain open. Preserve the existing approval checks and private sample restrictions. No next version number has been assigned.
+| Release | Scope |
+| --- | --- |
+| [0.18.0](#0180-stabilization) | Locked source release · stabilization, compatibility and audit corrections |
+| [0.19.0](#0190-cross-platform-desktop-delivery) | [Four carryovers](#0190-carryover), X1–X3 · Cross-platform desktop delivery and installers with [consumer validation](#consumer-validation) |
+| [0.20.0](#0200-steam-delivery-and-steamworks) | ST1–ST3 · Steam export, Steamworks and Steam Deck |
+| [Parked](#parked-integrations) | Project Manager Agent, Ultron, GitHub project synchronization and production Cinemo integration. No release assigned. |
 
-| Origin | Owner | Evidence required to close |
+### 0.18.0 stabilization
+
+The owner locked the revised [0.18.0 source](RELEASE-0.18.0.md) on 30 December 2026. Preserve the 29 December ZIP and its separate verification record as historical evidence. The revised lock includes [test resource cleanup](STABILIZATION-018.md), [save migration and recovery](SAVE-VERIFICATION-018.md), the approved local microphone check, provisional desktop measurements and [audit fixes](audits/SDLC.md). Verify all 15 local workflows on a fresh extraction and use the checksum and verification record accompanying that ZIP.
+
+Four acceptance checks moved to [0.19.0](#0190-carryover). None is a pass for 0.18.0.
+
+## 0.18.0 source freeze
+
+The [workspace guide](WORKSPACE-018.md) records the following outcomes from the 0.17.0 carryover. The desktop acceptance applies to the reviewed Signal Run Actions 13 pilot.
+
+| Origin | Current state | Evidence and next step |
 | --- | --- | --- |
-| A3 and R1 · Creative approval | Artist and game creator | Review the look, movement, camera, controls, checkpoint recovery and restart in Studio and the standalone pilot. Record acceptance or required changes against the reviewed revision. |
-| A3 · Distribution rights | Rights holder and project owner | Confirm permitted uses and attribution for both character hashes, or replace them. Record decisions in Creation plan and recheck the exported assets before distributing a game. |
-| M11.6 · Physical headset testing | Device tester | Wear the target headset and record device, build, scene, actions, profile, resolution and observations. Mark any untested combinations unmeasured. PC timing and a device manifest cannot substitute for this session. |
+| A3 and R1 · Creative approval | Accepted for the reviewed desktop pilot | Owner reported the pilot works. Studio and standalone automation cover navigation, camera, recovery and restart. Revisit on a changed build. |
+| A3 · Distribution rights | Both reviewed character models confirmed | The owner confirmed first-party ownership of Avatarium output. Both exported character digests match. Preserve separate checks for other assets and uses. |
+| M11.6 · Physical headset testing | Public HTTPS deployment verified 29 December 2026, worn session open | [Signal Run](https://maverick.morvillestudios.com/signal-run/) passed desktop and simulated controller play on the public site. Follow the [headset checklist](WORKSPACE-018.md#room-vr-and-physical-testing) on a worn PICO 4. The owner’s Town headset test is separate evidence. |
 
 ## 0.17.0 source freeze
 
 The [workspace guide](WORKSPACE-017.md) retains the 16-check ledger. Fourteen items are implemented and two have deferred acceptance. M11.6 is a separate follow-up. See [local verification](LOCAL-VERIFICATION-017.md) for the private sample runs, independent skill check and device limits. The 0.16.0 carryover table remains a historical baseline.
 
-## Maverick 1.1 adoption
+## Maverick 1.1 adoption and follow-up
 
-The [1.1 integration record](MAVERICK-1.1.md) tracks the current npm pin, tested coverage and rollback. These milestones extend the workspace plan. Keep runtime implementation in Maverick and game state in the game.
+The [1.1 integration record](MAVERICK-1.1.md) preserves the historical baseline. The [1.2.1 report](MAVERICK-1.2.md) tracks the current npm pin. See the [Room VR rollout](ROOM-XR.md) for the shared XR manager publication gate. Keep runtime implementation in Maverick and game state in the game.
 
 | Milestone | Available now | Next acceptance gate |
 | --- | --- | --- |
-| M11.1 · Project compatibility | Exact 1.1.0 pin, project-specific inventory and independent starter builds | Add a migration diff for package, lockfile and generated tools. Reopen a 1.0 project without writes and require explicit approval before migration. |
-| M11.2 · Player services | Opt-in scene saves, checkpoint policy, hardcore mode, delivery manifests and repair | Author game-specific snapshot adapters, test corruption and migrations across three releases, and verify interrupted repair with neighboring caches intact. Include Room only after the engine defines snapshot semantics. |
-| M11.3 · Character authoring | Material preview, JSON handoff, per-view budgets, first-frame preparation and device manifest selection | Add checked portrait sidecars and texture binding with undo. Compare close-ups and cold starts across recovery. Stream verified tiers during play with stable identity and collision bindings. |
-| M11.4 · Static scenery | Optional worker and batching helpers, Room frame diagnostics | Add cell selection and eligibility reports. Compare original, authored and generated geometry, draw counts and memory. Verify disposal and undo. |
-| M11.5 · Interaction and cinematics | Engine guide links, Room collision options and existing actor playback | Add grip, contact sweep and constraint inspection with fixtures for moving targets, camera cuts and recovery. Keep shot editing in Cinemo and pose authoring in Avatarium. |
-| M11.6 · Performance evidence | Independent quality and resolution, opt-in PC Device Score, validated requirements | Record representative play and explicit headset evidence per profile. Label unmeasured configurations. Adopt automatic game measurement and requirements generation only after Maverick publishes that API. |
-| M11.7 · Agent workflows | Generated instructions, typed examples and inventory filtering | Add checked MCP operations for the same settings and validation reports. Verify parity with the human workflow and block writes across project boundaries. |
+| M11.1 · Project compatibility | 1.2.1 pin, project inventory and independent builds. Upgrade review covers package, lockfile and generated tool differences. | Keep migration explicit. Verify each custom game against its retained project tools. |
+| M11.2 · Player services | Scene progress migrations through schema 3, checkpoint and hardcore policies, interrupted repair tests, concurrent save checks and flat Room snapshots | Validate each game's custom state against actual releases. Keep painted terrain gated until the engine supports it. |
+| M11.3 · Character authoring | Checked portrait sidecars, texture binding and undo, per-view budgets, preparation and verified tier streaming | Compare close-ups and cold starts across recovery on production hardware. |
+| M11.4 · Static scenery | Cell selection, eligibility, geometry and draw comparisons, optional worker, batching, disposal and undo in the [Room fixture](../tools/qa/scenery-fixture.mjs) | Measure memory and draw costs against each production scene before changing assets. |
+| M11.5 · Interaction and cinematics | Grip, contact and camera inspection with the [moving door fixture](../tools/qa/interaction-fixture.mjs), actor playback and camera cuts | Check production handoffs against the real provider. Keep shot editing in Cinemo and pose authoring in Avatarium. |
+| M11.6 · Performance evidence | Independent quality and resolution, opt-in PC Device Score, validated requirements | Record representative play and explicit headset evidence per profile. Label unmeasured configurations. The published checker and provisional drafts are integrated. Qualify results separately for each real target. |
+| M11.7 · Agent workflows | Shared wizard validation, file digests, scoped creation, project analysis and checked edits | [Wizard parity checks](WORKSPACE-018.md#agent-and-human-project-creation) cover deployment paths, graphics and Room settings. Recheck when a wizard option changes. |
 
 ## Goal and architecture
 
@@ -90,9 +109,17 @@ Initial assessment from the [1.1 verification](MAVERICK-1.1.md), [Studio checks]
 | R1 | Partial | Pilot journeys exist. Complete both creator journeys, full-game source debugging and profiling, responsive management UI, browser/input and physical accessibility checks. Record artist approval and M11.6 measurements separately. |
 | R2 | Partial | Ten workflows are mapped. Revalidate the comparisons, run the engineering audit and retest accepted fixes. |
 
-Start with P1 and M11.1 on disposable copies. Keep the multi-map management runtime proof with Maverick. The IDE owns the authoring and verification workflow. The [1.2 engine requests](MAVERICK-1.1.md#requests-for-maverick-12) track automatic requirements, resolution preferences, Room snapshots and portrait bindings. X1–X3 and ST1–ST3 remain separate follow-ons.
+Start with P1 and M11.1 on disposable copies. Keep the multi-map management runtime proof with Maverick. The IDE owns the authoring and verification workflow. See [1.2.1 adoption and remaining requests](MAVERICK-1.2.md) for current coverage. X1–X3 and ST1–ST3 remain separate follow-ons.
 
-## Project management integration (owner decision, 25 December 2026)
+## Parked integrations
+
+Resume only when the owner schedules this work. Keep the existing local planning, issue review, contract fixtures and cinematic handoff working. Live services and production provider delivery are outside the three scheduled releases.
+
+### Production Cinemo integration
+
+Verify provider metadata, stable cross-product identities and playback against an approved production delivery using the [cinematic handoff](CINEMATIC-HANDOFF.md).
+
+### Project management integration (owner decision, 25 December 2026)
 
 Clarification of A1 and A6, not an additional check or a new orchestration product. Maverick IDE owns its visible creation stages, project-local task/issue view, authoring, scenario debugger, playtest evidence and creator approval UI. Reuse [Project Manager Agent](https://github.com/Morville-Studios/project-manager-agent) for milestone/issue orchestration, assignments, dependency tracking, independent QA/security review and approved task transitions. Ultron/Temporal owns executing and coordinating agents; GitHub owns repositories, branches, issues, Projects and PRs. Do not implement a parallel GitHub Projects clone, second task orchestrator or duplicate QA/security agents inside the IDE.
 
@@ -100,9 +127,22 @@ Offer an optional connection to an existing approved GitHub repo/project and Pro
 
 Acceptance in A1/A6: prove an independent local project can plan, author, test and export without orchestration. In a separately authorized disposable/integration fixture, associate one existing issue with a project stage, attach a test/QA receipt through the approved service, show the same item and review status in the IDE, handle an offline/stale refresh without duplicate task or lost local progress. If PM Agent/Ultron live hooks are not ready, use an explicit mock contract, label integration pending and continue independent IDE work. Keep finite 16-item denominator, no duplicate implementation or unsolicited repository changes.
 
-## Future release - cross-platform desktop delivery (owner direction, 25 December 2026)
+## 0.19.0 carryover
 
-This is a follow-on milestone after the current 16-check creation workspace plan, not a change to its denominator. IDE releases use their own SemVer, independently of the engine and individual game versions. Inspect the actual released IDE version and release/tag history before choosing its next increment; adding a backward-compatible export capability is a minor release, fixes are patches, breaking public changes require a major release after 1.0. The local package declares 0.17.0; that alone does not establish a tagged or published release. Record IDE version, pinned engine version, game version and export/build ID separately. Do not bump a manifest, publish or tag as part of documentation.
+Deferred by owner decision on 30 December 2026. Preserve the [working pin and rollback paths](MAVERICK-1.2.md#consumer-review). Each row needs its own evidence. Desktop work can continue independently once authorized.
+
+| Item | Acceptance |
+| --- | --- |
+| Hosted CI | After the owner pushes or opens a PR, check the [workflow](../.github/workflows/ci.yml) for that exact revision. Record the run URL, commit and result. Retest delivery graphics startup on the hosted runner. A local pass cannot close this check. |
+| Performance qualification | Build on the [desktop measurements](PERFORMANCE-018.md). Capture matched simulation CPU and incremental memory for the target build. Collect sustained, representative gameplay evidence by hardware, profile and resolution. Check character close-ups, cold starts, graphics recovery, scenery memory and draw costs. Use [Maverick analysis](GAME-ANALYSIS.md) to distinguish provisional from qualified minimum and recommended requirements. |
+| Shared XR session upgrade | Confirm the four [XR exports](ROOM-XR.md) in a published package. Review the candidate, align IDE and managed template pins, retire redundant lifecycle code and verify standalone builds, sizes, desktop play, denial, stalls, overlays and repeated entry. Preserve existing project pins. Repeat headset checks on the upgraded build. |
+| M11.6 · Physical PICO 4 | Test [Signal Run](https://maverick.morvillestudios.com/signal-run/) on a worn headset using the [checklist](ROOM-XR.md#release-gate-and-verification). Record browser, firmware, graphics settings, both controllers, cue readability, comfort, overlay behavior and checkpoint recovery across exit and re-entry. |
+
+## 0.19.0 cross-platform desktop delivery
+
+X1–X3 follow 0.18.0 and remain separate from the original 16 workspace checks. Record the IDE version, pinned engine version, game version and export/build ID separately. Check release and tag history before changing manifests. Scheduling this milestone grants no permission to publish or tag.
+
+Apply [consumer validation](#consumer-validation) at the next approved milestone and revisit the evidence at release. X1 records dependency identity, X2 checks the independent game and X3 repeats playback on actual targets. This does not reopen the original freeze, change the 0.18.0 stabilization criteria or activate the parked Cinemo integration.
 
 - X1 Export target selection: retain existing standalone web build. Offer desktop Windows executable and Linux executable/archive (Debian package as an optional installer target), and macOS application bundle as a planned target. Use actual supported build hosts and architectures; report unsupported targets clearly. Inspect installed Maverick's existing maverick-deliver CLI (see engine GAME-DELIVERY-017.md): it already supports Go-based Windows/Linux launchers and mobile web, requiring a compatible browser on desktop. Reuse the package CLI and existing checked build service. Evaluate Electron or equivalent optional wrapper only where the existing launcher cannot meet a named delivery requirement; dependency approval and security review precede adoption. macOS support and installers are not currently verified.
 - X2 Secure, independent delivery: use the exact checked production web build and chosen output folder; do not package IDE/source/developer debug controls, credentials, unrelated assets or authoring tooling. Include license inventory, manifest/checksums, explicit desktop dependencies and update behavior. Apply the same game save policies and safe migration/repair as the Maverick 1.1 browser plan. Browser export retains on-demand asset delivery; packaged offline builds can intentionally embed its selected distribution assets. Avoid unrestricted desktop renderer privileges, shell execution or remote content access. Manual and MCP/headless export use the same typed service and approval boundaries. 
@@ -111,6 +151,25 @@ This is a follow-on milestone after the current 16-check creation workspace plan
 Desktop delivery is IDE/build-tool scope, not a requirement to embed Electron, operating-system-specific packaging dependencies, IDE or MCP in the Maverick engine. Preserve the existing opt-in headless CLI for AI workflows without IDE; do not reverse engine platform parity exclusions by implication. 
 
 
-## Future release - Steam delivery and Steamworks
+## 0.20.0 Steam delivery and Steamworks
 
 Follow [STEAM-DELIVERY](STEAM-DELIVERY.md): ST1 Steam export and compliance readiness, ST2 optional Steamworks runtime plugin and IDE tools, ST3 actual Steam client/platform verification including optional Steam Deck. Separate from desktop export and current 16-check scope. Core Maverick and web games stay Steam-independent. No publication or live partner changes without explicit approval.
+
+
+## Consumer validation
+
+Owner decision of 30 December 2026. At each milestone and release, read the current [consumer records and dispositions](MAVERICK-1.2.md#consumer-review) and update them with matched evidence. Keep the last working pin and fallbacks until an approved published candidate passes the IDE checks. The engine team owns qualification across all three consumers. An IDE result covers only the IDE paths exercised.
+
+### CIN-MOTION-01
+
+**High priority for portable playback, scheduled for the next approved milestone.** Reuse Cinemo 0.3.0’s walking greeting in `NEXT-RELEASE.md` and `PERFORMANCE-REUSE.md` alongside Avatarium’s `docs/NEXT-VERSION.md` and `docs/MOTION-EXCHANGE.md`. IDE 0.18.0 records the game checks here under the same ID. Keep the existing M5 runtime retest and CIN-AVA-295 contour review with their producers.
+
+The partner baseline is the Celia Leung Round 295 cinematic export from Avatarium 0.14.0-rc.1, SHA-256 `fc03ce1ea9bb7d7dbb5d5ac3564e19ce9583ac19afd95e60576ea10838e35e61`, `studio-55` v1. Match the 18–38 s reference at 24 fps and 960 × 540 per panel, including pivot frame 260 and return frames 294–449. Treat the archived take as direction evidence only. Require portable wardrobe and clip exports, verified signed ranges and semantic controls. The [QA cinematic import](CINEMATIC-HANDOFF.md) cannot establish final delivery or reopen. No matched IDE motion pass or artist approval is recorded yet.
+
+1. Record permitted use, actor ID, GLB digest, rig contract, actual clip and morph IDs, baked channels, local neutral axes, signed ranges, masks, weights, event times, frame rate, camera, lighting, renderer, profile and resolution. Use the same approved bytes and equivalent settings in each view. Keep private assets and captures outside source control.
+2. Lead with the left foot, hold a microphone in the right hand, wave with the left over two steps, speak and smile. Blend back into the walk. Repeat with a turn halfway through the wave and then mirror sides. In a disposable negative case overlap the grip with a broad layer. Check the writer report, narrow the mask and verify the grip survives. Preserve authored channels.
+3. Compare Avatarium’s native inspection, published Maverick playback, IDE preview and independent game, and Cinemo’s saved, reopened timeline and final export. Seek before, during and after each transition and replay continuously. Independently build and launch the same game using only public imports, pinned game dependencies and its documented build, test, debug and export commands. Exercise it without an IDE server, MCP, AI service or sibling checkout. Do not package authoring tools.
+4. For each view compare before and after at matching times. Record mirrored axis and signed range violations across interpolated samples, first offending tick and channel, conflicting writers, stance foot drift and prop displacement with units, speech and expression timing, and transition discontinuities. Use producer tolerances and flag missing limits. Review foot contacts, natural continuous movement and smooth starts and stops visually as separate checks. Check forearm rotation independently from wrist bend. Do not encode anatomical rules in the game or IDE.
+5. Record technical results per view and artist review separately. Route rig, skinning, clip or facial source defects to Avatarium, generic sampling, blending, constraints, contact or rendering defects to Maverick, direction, masks, speech timing and film defects to Cinemo, and project, preview or packaging mismatches to IDE. Preserve the original actor, timeline, game and saves for rollback. Link the original request and producer retest before closing any discrepancy.
+
+Apply the [physical acceptance rules](../AGENTS.md#mandatory-physical-plausibility-and-visual-acceptance-owner-decision-2026-12-30) before attempting a repair. Freeze the full source tracks, interpolation, rest axes, root and pelvis travel, stage transform, footwear, contacts, morphs and layer settings. Declare stance intervals and justified tolerances in advance. Measure heel and forefoot travel and clearance in stage coordinates between keys as well as at keys. Require a deliberately slipping copy to fail. Compare travelling playback with the reference at normal speed and in stepped front, side and rear views. Check balance, cadence, support, intentional rolls and pivots, prop contact, speech, collision and deformation. A visible defect fails that view. Unseen views stay pending. Record the first divergent channel, transform or clock under the existing ID before changing its owning layer.

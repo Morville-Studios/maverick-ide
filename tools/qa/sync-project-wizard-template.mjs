@@ -1,3 +1,4 @@
+import {temporaryScope} from './temporary.mjs'
 // Regenerate the offline wizard from an explicit, unpacked headless CLI artifact.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -8,7 +9,9 @@ const artifacts=path.join(repo,'.artifacts')
 if(!process.argv[2])throw Error('Pass the path to the unpacked create-maverick CLI entry')
 const cli=path.resolve(process.argv[2])
 fs.mkdirSync(artifacts,{recursive:true})
-const root=path.join(fs.mkdtempSync(path.join(artifacts,'wizard-')),'wizard-template')
+const temporary=temporaryScope()
+try {
+const root=path.join(temporary.directory(path.join(artifacts,'wizard-')),'wizard-template')
 execFileSync(process.execPath,[cli,root,'--project-id','wizard-template'],{stdio:'inherit'})
 const engine='@morvillestudios/maverick'
 const readPackage=dir=>JSON.parse(fs.readFileSync(path.join(dir,'package.json'),'utf8'))
@@ -38,7 +41,7 @@ function listFiles(dir, relative = '', result = new Map()) {
 const base = listFiles(root), variants = {};
 for (const template of ['starter', 'blank', 'platformer', 'top-down', 'isometric', 'visual-game']) for (const startupScene of ['starter', 'title']) {
   if (template === 'starter' && startupScene === 'starter') continue;
-  const variantRoot = path.join(fs.mkdtempSync(path.join(artifacts, `wizard-${template}-${startupScene}-`)), 'wizard-template');
+  const variantRoot = path.join(temporary.directory(path.join(artifacts, `wizard-${template}-${startupScene}-`)), 'wizard-template');
   execFileSync(process.execPath, [cli, variantRoot,
     '--project-id', 'wizard-template', '--template', template, '--startup-scene', startupScene], { cwd: repo, stdio: 'pipe' });
   const variant = listFiles(variantRoot), writes = [];
@@ -51,3 +54,4 @@ for (const template of ['starter', 'blank', 'platformer', 'top-down', 'isometric
 const source = JSON.stringify({ schemaVersion: 1, baseName: 'wizard-template', baseId: 'wizard-template', directories, files, variants }, null, 2) + '\n';
 if(files.some(f=>f.path.startsWith('tools/editor/')))throw Error('Expected a headless starter')
 fs.writeFileSync(path.join(repo,'tools/editor/new-project-template.json'),source)
+} finally { temporary.dispose() }

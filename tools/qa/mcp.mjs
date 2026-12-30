@@ -1,6 +1,10 @@
+import {temporaryScope} from './temporary.mjs'
+import {closeResources} from './browser-session.mjs'
 import {cinematicFixture,checkCinematic} from './cinematic-fixture.mjs'
 import {devicePack} from './device-pack.mjs'
 import {controlRoom} from './control-room.mjs'
+import {renderWizardProject} from '../editor/project-wizard-files.mjs'
+import {createGame} from '../workspace.mjs'
 import {starterRoom} from '@morvillestudios/maverick/production'
 import {createHash} from 'node:crypto'
 import {openHub} from '../../server.mjs'
@@ -11,12 +15,14 @@ import {Client} from '@modelcontextprotocol/client'
 import {StdioClientTransport} from '@modelcontextprotocol/client/stdio'
 import {installRuntime} from './journey-runtime.mjs'
 fs.mkdirSync('.artifacts',{recursive:true})
-const base=fs.mkdtempSync(path.resolve('.artifacts/mcp-'))
+const temporary=temporaryScope()
+try {
+const base=temporary.directory(path.resolve('.artifacts/mcp-'))
 const root=path.join(base,'game')
 const output=path.join(base,'output')
 fs.mkdirSync(output)
 fs.mkdirSync(root)
-const creator=new Client({name:'wizard-qa',version:'0.17.0'},{versionNegotiation:{mode:'auto'}})
+const creator=new Client({name:'wizard-qa',version:'0.18.0'},{versionNegotiation:{mode:'auto'}})
 try{
   await creator.connect(new StdioClientTransport({command:process.execPath,args:['tools/mcp.mjs','--create-in',root,'--write','--test-receipts',base]}))
   const invoke=(key,args)=>creator.callTool({name:'maverick_ide.'+key,arguments:args})
@@ -24,12 +30,27 @@ try{
   const options={projectId:'game',projectName:'game',template:'visual-game',width:640,height:360,savePolicy:'manual',
     deviceScore:true,delivery:true,profile:'quality',resolution:'medium'}
   assert.ok((await invoke('preview_project',{options:{...options,template:'room'}})).isError)
+  const roomOptions={...options,template:'room',savePolicy:'none',roomVR:true,basePath:'/games/relay/',
+    characterStreaming:true,actorCollisions:true,staticDetail:true,maxHigh:1,maxShadows:3,backend:'webgl2',inputPreset:'all'}
+  for(const basePath of ['../','/games/../','https://example.com/','/games/demo/;echo']){
+    assert.ok((await invoke('preview_project',{options:{...roomOptions,basePath}})).isError)
+  }
+  const vr=await invoke('preview_project',{options:roomOptions})
+  assert.ok(vr.structuredContent?.files.some(entry=>entry.file==='tools/room-vr.js'))
+  const human=renderWizardProject(JSON.parse(fs.readFileSync('tools/editor/new-project-template.json')),roomOptions)
+  assert.deepEqual(vr.structuredContent.files,human.files.map(({path:file,bytes})=>({
+    file,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')
+  })))
+  assert.match(JSON.parse(Buffer.from(human.files.find(f=>f.path==='package.json').bytes)).scripts.build,/--base=\/games\/relay\//)
+  assert.throws(()=>createGame(root,{...roomOptions,resolution:'low'},vr.structuredContent.sha256),/Generated files changed/)
   const plan=await invoke('preview_project',{options})
   assert.ok(plan.structuredContent?.files.length,plan.content[0].text.slice(0,140))
   assert.deepEqual(fs.readdirSync(root),[])
   const approval={token:plan.structuredContent.token,approved:true,idempotencyKey:'new',correlationId:'wizard'}
   const created=await invoke('create_project',approval)
   assert.equal(created.structuredContent?.projectId,'game',created.content[0].text.slice(0,140))
+  for(const {file,sha256} of plan.structuredContent.files)
+    assert.equal(createHash('sha256').update(fs.readFileSync(path.join(root,file))).digest('hex'),sha256,file)
   assert.deepEqual((await invoke('create_project',approval)).structuredContent,created.structuredContent)
   assert.ok(!fs.existsSync(path.join(root,'node_modules')))
   console.log('PASS scoped empty-folder project creation and wizard validation')
@@ -42,7 +63,7 @@ fs.writeFileSync(path.join(root,'tools/playtest.mjs'),"import {reward} from '../
 installRuntime(root)
 if(process.env.MAVERICK_VERIFY_CLAUDE){
   const {verifyClaude}=await import('./claude-mcp.mjs')
-  verifyClaude(root)
+  await verifyClaude(root)
 }
 if(process.argv.includes('--codex')||process.env.MAVERICK_VERIFY_CODEX==='1'){
   const {verifyCodex}=await import('./codex-mcp.mjs')
@@ -57,7 +78,7 @@ const files=['azure.glb','amber.glb'].map(name=>{
 const {pack}=devicePack(base,files)
 const film=await cinematicFixture(base)
 for(const writable of [false,true]){
-  const client=new Client({name:'maverick-qa',version:'0.17.0'},{versionNegotiation:{mode:'auto'}})
+  const client=new Client({name:'maverick-qa',version:'0.18.0'},{versionNegotiation:{mode:'auto'}})
   const transport=new StdioClientTransport({command:process.execPath,
     args:['tools/mcp.mjs','--project',root,'--test-receipts',base,...(writable?['--execute','--cast',pack,'--cinematic',film,'--playtest','--write','--output',output]:[])]})
   await client.connect(transport,writable?{}:{prior:{kind:'legacy'}})
@@ -73,8 +94,17 @@ for(const writable of [false,true]){
     const {projectId,revision,engine,cast,cinematic}=await call('capabilities')
     assert.equal(Boolean(cast),writable)
     const scope={projectId,revision}
-    assert.equal(engine,'1.1.0')
+    assert.equal(engine,'1.2.1')
     assert.equal(tools.some(t=>t.name.endsWith('apply_bundle')),writable)
+    assert.equal(tools.some(t=>t.name.endsWith('analyze_game')),writable)
+    if(writable){
+      await call('analyze_game',{...scope,command:'audit',file:'../unexpected.json'},true)
+      fs.copyFileSync('tools/qa/fixtures/benchmark-plan.mjs',path.join(root,'bench.mjs'))
+      const audit=await call('analyze_game',{...scope,command:'benchmark',file:'bench.mjs',preset:'balanced-medium'})
+      assert.equal(audit.qualified,false)
+      assert.ok(audit.result.reports.length)
+      assert.ok(audit.result.reports.every(report=>report.engine===engine))
+    }
     assert.equal(tools.some(t=>t.name.endsWith('run_check')),writable)
     assert.equal(tools.some(t=>t.name.endsWith('playtest')),writable)
     await call('inspect_project',{...scope,root:'..'},true)
@@ -94,7 +124,11 @@ for(const writable of [false,true]){
     }
     const brief={brief:'Explore a harbor',audience:'General',platform:'PC',genre:'Adventure',style:'Simple',loop:'Explore',constraints:'Offline',controls:'Keyboard'}
     const plan=await call('plan_game',{...scope,brief,features:['Walk'],qa:['Reach gate']})
-    assert.equal((await call('plan_game',scope)).sequence,0)
+    const initialPlan=await call('plan_game',scope)
+    assert.equal(initialPlan.sequence,0)
+    assert.equal(initialPlan.review.creative,'pending')
+    assert.equal(initialPlan.review.wornSessions,0)
+    assert.deepEqual(initialPlan.review.distributionPending,initialPlan.available.map(a=>a.key))
     await call('apply_plan',{...scope,token:plan.token,approved:true,idempotencyKey:'brief',correlationId:'qa'})
     assert.deepEqual((await call('plan_game',scope)).state.brief,brief)
     const png=Buffer.from(JSON.parse(fs.readFileSync('tools/editor/new-project-template.json')).files.find(f=>f.path.endsWith('/marker.png')).base64,'base64')
@@ -177,6 +211,11 @@ for(const writable of [false,true]){
     assert.deepEqual((await call('inspect_run',inspect)).result,run.result)
     await call('inspect_run',{...inspect,sessionId:'other'},true)
     assert.equal(run.result.state.entry,'stage-98')
+    assert.equal(run.result.mode,'Game.beginReplay')
+    assert.equal(run.result.status,'completed')
+    assert.equal(run.result.coverage.compared,4)
+    assert.equal(run.result.last.phase,'contacts')
+    assert.equal(run.result.diagnostics.costs[0].calls,4)
     await call('run_scenario',{...scope,version:updated.version,scenario:{...scenario,values:{coins:-1}}},true)
     await call('apply_bundle',{...commit,revision:repair.revision,token:repair.undo.token,idempotencyKey:'reward-inverse'})
     assert.equal((await call('run_scenario',{...scope,version,scenario})).result.passed,false)
@@ -294,7 +333,7 @@ async function request(action,data={}){
   assert.ok(response.ok,value.error)
   return value
 }
-const attached=new Client({name:'attached',version:'0.17.0'},{versionNegotiation:{mode:'auto'}})
+const attached=new Client({name:'attached',version:'0.18.0'},{versionNegotiation:{mode:'auto'}})
 try{
   const {revision,root:canonical}=await request('inspect')
   const {session,url}=await request('open',{root:canonical,revision,trust:true})
@@ -307,7 +346,7 @@ try{
   await request('close',{session,confirmation:JSON.stringify(active.tabs)})
   assert.ok((await read()).isError)
   console.log('PASS attached MCP access revoked after hub close')
-}finally{await attached.close();await hub.close()}
+}finally{await closeResources(attached,hub)}
 
 const evidence=fs.readFileSync(path.join(base,'tool-usage.jsonl'),'utf8').trim().split('\n').map(line=>JSON.parse(line))
 const inventory=JSON.parse(fs.readFileSync('docs/mcp-inventory.json'))
@@ -323,3 +362,4 @@ for(const skill of inventory.skills){
   assert.equal(receipt.completedSteps,skill.uses.length)
 }
 console.log('PASS separate workflow execution receipts',skills.length)
+} finally { temporary.dispose() }

@@ -1,8 +1,9 @@
+import {browserSession,closeResources} from './browser-session.mjs'
+import {editorBrowser} from './editor-browser.mjs'
 import { sceneEditorFiles } from './editor-files.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -34,24 +35,12 @@ const vite = await import(pathToFileURL(path.join(root, 'node_modules/vite/dist/
 const server = await vite.createServer({ root, configFile: path.join(root, 'vite.config.cjs'),
   cacheDir: path.join(repo, '.artifacts', `behavior-vite-cache-${process.pid}`), optimizeDeps: { force: true },
   server: { host: '127.0.0.1', port: 0 } });
+let browser
+try {
 await server.listen();
 const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
-const browserRoot = path.join(process.env.USERPROFILE ?? '', 'AppData', 'Local', 'ms-playwright');
-const browserVersion = fs.readdirSync(browserRoot).filter(name => name.startsWith('chromium_headless_shell-')).sort().at(-1);
-const browserPath = process.env.MAVERICK_CHROMIUM_PATH ?? path.join(browserRoot, browserVersion, 'chrome-headless-shell-win64', 'chrome-headless-shell.exe');
-const browser = spawn(browserPath, ['--no-sandbox', '--disable-gpu', '--no-proxy-server', '--remote-debugging-port=9233',
-  `--user-data-dir=${path.join(repo, '.artifacts', `behavior-graph-chromium-${process.pid}`)}`, 'about:blank'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
-let browserErrors = '';
-browser.stderr.on('data', chunk => { browserErrors += chunk.toString(); });
-let targets;
-for (let attempt = 0; attempt < 100; attempt++) {
-  try { targets = await (await fetch('http://127.0.0.1:9233/json')).json(); break; }
-  catch { if (browser.exitCode !== null) break; await new Promise(resolve => setTimeout(resolve, 100)); }
-}
-if (!targets) throw new Error(`Browser did not start: ${browserErrors.slice(-800)}`);
-const target = targets.find(item => item.type === 'page');
-const socket = new WebSocket(target.webSocketDebuggerUrl);
-await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+  browser=await browserSession(editorBrowser,false,{software:true,flags:[]})
+  const {socket}=browser
 let serial = 0;
 const pending = new Map(), exceptions = [];
 socket.onmessage = event => {
@@ -249,6 +238,5 @@ try {
   fs.writeFileSync(behaviorPath, originalBehavior);
   fs.writeFileSync(sceneScriptPath, originalSceneScript);
   for (const [target, bytes] of editorBackups) if (bytes) fs.writeFileSync(target, bytes); else fs.unlinkSync(target);
-  socket.close(); browser.kill(); server.httpServer.closeAllConnections();
-  await Promise.race([server.close(), new Promise(resolve => setTimeout(resolve, 2000))]);
 }
+} finally { await closeResources(browser,server) }

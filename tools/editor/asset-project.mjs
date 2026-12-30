@@ -1,3 +1,4 @@
+import { readProjectFile, sha256, base64 } from './managed-project.mjs';
 import { spriteSaveBundle } from './sprite-project.mjs';
 import { createSoundSaveBundle, checkPcmWav } from './audio-project.mjs';
 import { createFontSaveBundle, checkTrueType } from './font-project.mjs';
@@ -9,25 +10,9 @@ const kinds = {
 };
 const validId = value => /^[a-z][a-z0-9-]*$/.test(value);
 function fail(message) { throw new Error(message); }
-async function fileAt(directory, relative) {
-  let current = directory;
-  const parts = relative.split('/');
-  for (const part of parts.slice(0, -1)) current = await current.getDirectoryHandle(part);
-  return (await current.getFileHandle(parts.at(-1))).getFile();
-}
 async function existingFile(directory, relative) {
-  try { return await fileAt(directory, relative); }
+  try { return await readProjectFile(directory, relative); }
   catch (error) { if (error.name === 'NotFoundError' || error.code === 'ENOENT') return null; throw error; }
-}
-async function sha256(bytes) {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  return [...digest].map(byte => byte.toString(16).padStart(2, '0')).join('');
-}
-function base64(bytes) {
-  let result = '';
-  const data = new Uint8Array(bytes);
-  for (let i = 0; i < data.length; i += 0x8000) result += String.fromCharCode(...data.subarray(i, i + 0x8000));
-  return btoa(result);
 }
 function provenance(file, licenseNote) {
   if (typeof file?.name !== 'string' || !/^[^/\\\x00-\x1f]{1,200}$/.test(file.name)) fail('Choose a file with a valid name.');
@@ -45,7 +30,7 @@ function pngSize(bytes) {
 export async function inspectAssetFile(project, resource) {
   const contract = kinds[resource.kind];
   if (!contract || resource.format !== contract.format) return null;
-  const file = await fileAt(project.directory, resource.asset);
+  const file = await readProjectFile(project.directory, resource.asset);
   const bytes = await file.arrayBuffer();
   if (resource.kind === 'spritesheet') {
     const size = pngSize(bytes);
@@ -97,7 +82,7 @@ export async function createAssetPathMoveBundle(project, kind, id, destination) 
   const next = contract.root + destination;
   if (next === resource.asset) fail('Choose a different asset path.');
   if (await existingFile(project.directory, next)) fail(`Asset path already exists: ${next}`);
-  const original = await fileAt(project.directory, resource.asset);
+  const original = await readProjectFile(project.directory, resource.asset);
   const bytes = await original.arrayBuffer();
   const index = structuredClone(project.index);
   index.resources.find(item => item.kind === kind && item.id === id).asset = next;

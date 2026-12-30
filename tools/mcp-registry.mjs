@@ -4,7 +4,7 @@ import {skillSession} from './skill-session.mjs'
 import {playtestBuild} from './playtest.mjs'
 import {randomUUID,createHash} from 'node:crypto'
 import {scenarioRevision} from './scenarios.mjs'
-import {createGame,previewGame,inspect} from './workspace.mjs'
+import {createGame,previewGame,wizardReceipt,inspect} from './workspace.mjs'
 import {checkedWebBuild} from './editor/web-build.mjs'
 import {deliver} from './delivery.mjs'
 import {operations,checks} from './mcp-jobs.mjs'
@@ -20,7 +20,7 @@ import {openManagedProject,readManagedScene} from './editor/managed-project.mjs'
 import {scenarioService} from './scenario-service.cjs'
 import {runGate} from './editor/ide-service.cjs'
 
-const version='0.17.0'
+const version='0.18.0'
 const text={type:'string',minLength:1,maxLength:160}
 const long={type:'string',minLength:1,maxLength:32000}
 const digest={type:'string',pattern:'^[a-f0-9]{64}$'}
@@ -31,11 +31,11 @@ const outcomes={
   import_cinematic:'file revision token',import_character:'file revision token sha256',control_room:'command roomRevision tick running',inspect_room:'revision roomRevision nodes actors assets',propose_room:'revision file token sha256',
   playtest:'revision file sha256 bytes buildId diagnostics',
   start_skill:'runId skill instructions',finish_skill:'runId skill outcome',
-  preview_project:'token projectId files',create_project:'projectId revision',
+  preview_project:'token projectId files sha256',create_project:'projectId revision',
   import_asset:'token file revision',open_project:'projectId revision sessionId',apply_plan:'version state',inspect_run:'runId version result',
   capabilities:'projectId revision engine modules tools',list_projects:'projects',inspect_project:'projectId revision resources',
   plan_game:'state version',propose_scene:'token file revision',propose_logic:'token file revision',apply_bundle:'file revision undo',
-  run_check:'kind output',job_status:'jobId status',cancel_job:'jobId status',list_scenarios:'contract saved version',
+  analyze_game:'command engine result',run_check:'kind output',job_status:'jobId status',cancel_job:'jobId status',list_scenarios:'contract saved version',
   run_scenario:'scenario result version',package_game:'name buildId target',export_build:'file sha256 bytes'
 }
 function outputFor(key){
@@ -95,23 +95,25 @@ export function registry({root,create=false,write=false,execute=false,playtest=f
   const count={type:'integer',minimum:0}
   const slug={...text,pattern:'^[a-z][a-z0-9-]*$'}
   const options=object({projectId:slug,projectName:slug,template:{enum:['room','starter','blank','platformer','top-down','isometric','visual-game']},
-    width:count,height:count,profile:{enum:['performance','balanced','quality']},backend:{enum:['auto','webgl2','webgpu']},
+    width:count,height:count,basePath:{type:'string',description:'Use ./ for portable builds, / for site root or a path such as /games/demo/.'},
+    profile:{enum:['performance','balanced','quality']},backend:{enum:['auto','webgl2','webgpu']},
     resolution:{enum:['low','medium','high']},savePolicy:{enum:['none','manual','checkpoint','hardcore']},
     startupScene:{enum:['starter','title']},inputPreset:{enum:['keyboard','keyboard-gamepad','all']},
-    delivery:toggle,characterStreaming:toggle,staticDetail:toggle,deviceScore:toggle,actorCollisions:toggle,maxHigh:count,maxShadows:count,
+    delivery:toggle,roomVR:toggle,characterStreaming:toggle,staticDetail:toggle,deviceScore:toggle,actorCollisions:toggle,maxHigh:count,maxShadows:count,
     requirements:{type:'object'},portraits:{type:'object'}},['projectId','projectName','template','width','height'])
   add('preview_project','Validate wizard options and list generated files in an empty creation grant.',object({options}),'read',input=>{
     if(fs.readdirSync(root).length)throw Error('Creation folder changed.')
     const project=previewGame(input.options)
     const token=randomUUID()
-    staged={token,options:structuredClone(input.options),expires:Date.now()+15*60*1000}
-    return {token,projectId:project.projectId,options:input.options,files:project.files.map(f=>({file:f.path,bytes:f.bytes.length}))}
+    const receipt=wizardReceipt(project)
+    staged={token,options:structuredClone(input.options),sha256:receipt.sha256,expires:Date.now()+15*60*1000}
+    return {token,projectId:project.projectId,options:input.options,...receipt}
   })
   add('create_project','Create the approved preview in the empty grant without installing or running code.',object({token:text,approved:flag}),'write',input=>{
     if(!staged||staged.token!==input.token||staged.expires<Date.now())throw Error('Preview the wizard options again.')
-    const {options}=staged
+    const {options,sha256}=staged
     staged=null
-    const {id,revision,pin}=createGame(root,options)
+    const {id,revision,pin}=createGame(root,options,sha256)
     return {projectId:id,revision,engine:pin,installed:false}
   })
   const projectTools=()=>createRequire(import.meta.url)(path.join(root,'tools/project.cjs'))
@@ -215,20 +217,29 @@ export function registry({root,create=false,write=false,execute=false,playtest=f
       if(rooms&&input.token.startsWith('room-'))return rooms.apply(input)
       return proposals().apply(input)
     })
+  add('analyze_game','Analyze trusted local game plans and evidence. Benchmark, presets and scenery run trusted .mjs modules. Other commands take JSON. Review provisional requirements before use.',
+    object({...scope,command:{enum:['benchmark','limits','compare','audit','draft','compatibility','scenery','presets']},
+      file:text,other:text,preset:text,scenario:text,calibration:text,qualified:{type:'boolean'}},[...Object.keys(scope),'command','file']),
+    'execute',async ({projectId,revision,...options},_,signal)=>{
+      const {analyzeGame}=await import('./game-analysis.mjs')
+      return analyzeGame(root,options,signal?AbortSignal.any([signal,lifetime.signal]):lifetime.signal)
+    })
   add('run_check','Run an existing game check. Check and typecheck also support background jobs.',
     object({...scope,kind:{enum:['check','typecheck','test','build']},background:{type:'boolean'}},[...Object.keys(scope),'kind']),
     'execute',input=>input.background?jobs.start(input):{kind:input.kind,output:runGate(root,input.kind,projectTools()).slice(-32000)})
   add('job_status','Read the result of a scoped background check.',object({...scope,jobId:text}),'execute',jobs.status)
   add('cancel_job','Cancel a running check in this scoped session.',object({...scope,jobId:text}),'execute',jobs.cancel)
   add('list_scenarios','Read the game-owned development scenarios and their field bounds.',object(scope),'execute',
-    ()=>scenarioService(root,{action:'list'}))
+    (_,context,signal)=>scenarioService(root,{action:'list'},signal?AbortSignal.any([lifetime.signal,signal]):lifetime.signal))
   add('run_scenario','Execute a registered isolated scenario with validated values or replay a named local test.',
     object({...scope,version:digest,name:text,scenario:object({entry:text,seed:{type:'integer',minimum:0,maximum:4294967295},
       values:{type:'object',maxProperties:64},actions:{type:'array',items:text,maxItems:600},expected:{type:'object',maxProperties:64}})},
-    [...Object.keys(scope),'version']),'execute',input=>{
+    [...Object.keys(scope),'version']),'execute',async(input,context,signal)=>{
       if(!!input.name===!!input.scenario)throw Error('Choose one named test or inline scenario.')
       const start=performance.now(),runId=randomUUID()
-      const data=scenarioService(root,{...input,action:input.name?'replay':'run'})
+      const cancel=signal?AbortSignal.any([lifetime.signal,signal]):lifetime.signal
+      const data=await scenarioService(root,{...input,action:input.name?'replay':'run'},cancel)
+      cancel.throwIfAborted()
       if(runs.size>=12)runs.delete(runs.keys().next().value)
       const run={...data,sessionId,runId,revision:input.revision,elapsedMs:performance.now()-start}
       runs.set(runId,run)
@@ -275,7 +286,7 @@ export function registry({root,create=false,write=false,execute=false,playtest=f
       return {file,sha256,bytes:data.length}
     })
   return {
-    close(){lifetime.abort();jobs.close();skills.close()},
+    close(){lifetime.abort();skills.close();return jobs.close()},
     tools:()=>[...table.values()].map(t=>t.spec),
     async call(name,input,signal){
       lifetime.signal.throwIfAborted()

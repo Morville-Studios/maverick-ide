@@ -17,12 +17,49 @@ small,output{display:block;color:#b0c2d8;overflow-wrap:anywhere}
 output{margin:12px 0;white-space:pre-line}
 #status{color:#ffce86;overflow-wrap:anywhere;margin-top:12px}
 strong{overflow-wrap:anywhere}article div:first-child{flex:1 1 280px;min-width:0}
+#analysis{border-top:1px solid #2b3c54;padding-top:16px;margin-top:18px}
+#analysis summary{cursor:pointer;color:#67e8f9;font-weight:650}
+#analysis form{margin:12px 0}
+#analysis label{max-width:100%}
+#analysis input:not([type=checkbox]),#analysis select{box-sizing:border-box;display:block;width:100%}
+#analysis [data-field=file]{flex:1 1 260px}
+#analysis-result{overflow:auto;max-height:65vh}
+#analysis-result table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+#analysis-result td,#analysis-result th{text-align:left;vertical-align:top;padding:6px;border-bottom:1px solid #2b3c54}
+#analysis-result pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#analysis-result p{margin:10px 0;overflow-wrap:anywhere}
 </style></head>
 <body>
-<header><div><small>MAVERICK IDE · 0.17.0</small><h1>Projects</h1></div><a class="primary" href="./new-project.html">New project</a></header>
+<header><div><small>MAVERICK IDE · 0.18.0</small><h1>Projects</h1></div><a class="primary" href="./new-project.html">New project</a></header>
 <section id="current" hidden><h2>Open project</h2><output id="active"></output>
 <details><summary>Attach local MCP client</summary><small>Append these arguments to the local MCP launch command to bind it to this session. Closing the project revokes the grant. Keep the session ID private. For live Room playback, also grant --studio --execute --write and select Allow agent controls in a saved Room tab.</small><output id="lease"></output></details>
-<div class="row"><a id="editor" class="primary" target="_blank" rel="noopener">Go to editor ↗</a><button id="close">Close project</button></div></section>
+<div class="row"><a id="editor" class="primary" target="_blank" rel="noopener">Go to editor ↗</a><button id="close">Close project</button></div>
+<details id="analysis"><summary>Game benchmarks and performance audit</summary>
+<small>Use files under the open game folder. The installed Maverick checker runs locally. Review project code before running it. No findings are applied automatically.</small>
+<form id="analysis-form">
+<label>Check<select name="command">
+<option value="benchmark">Benchmark a preset</option>
+<option value="presets">Minimum and recommended</option>
+<option value="draft">Draft from existing evidence</option>
+<option value="compatibility">Check raised requirements</option>
+<option value="limits">Check limits</option>
+<option value="compare">Compare reports</option>
+<option value="scenery">Inspect scenery</option>
+<option value="audit">Audit resources and code</option>
+</select></label>
+<label data-field="file">Project file<input name="file" required spellcheck="false"></label>
+<label><span id="analysis-preset">Preset</span><input name="preset" value="balanced-medium" required></label>
+<label><span id="analysis-other">Second file</span><input name="other" required spellcheck="false"></label>
+<label>Calibration protocol<input name="calibration" placeholder="studio-v1" required></label>
+<label>Scenario<input name="scenario" placeholder="All applicable" list="scenarios"></label>
+<datalist id="scenarios"><option>menu</option><option>cold-start</option><option>typical</option><option>densest</option><option>combat</option><option>effects</option><option>traversal</option><option>transitions</option><option>extended</option></datalist>
+<label><input name="qualified" type="checkbox">I verified this timing runner</label>
+<small id="analysis-help"></small>
+<button class="primary" id="analysis-start">Run locally</button>
+<button type="button" id="analysis-stop" hidden>Cancel</button>
+</form>
+<p role="status" id="analysis-status"></p><div id="analysis-result"></div>
+</details></section>
 <section><h2>Open a trusted project</h2>
 <form id="select"><input id="path" aria-label="Absolute game folder" placeholder="Absolute game folder" required spellcheck="false"><button>Inspect</button></form>
 <output id="details">Inspect the folder before allowing the IDE to run project tools.</output>
