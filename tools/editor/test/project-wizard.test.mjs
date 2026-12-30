@@ -130,6 +130,12 @@ function assertCliParity(rendered) {
       const heading = file.path === 'README.md' ? 'First experiment' : 'Project checks';
       const split = content.lastIndexOf('\n## ' + heading + '\n');
       assert.ok(split > 0 && content.slice(split).includes('src/game/InputPreset.ts'));
+      if (file.path === 'AGENTS.md') {
+        const checks = content.slice(split);
+        assert.match(checks, /AI-GUIDE\.md#morville-consumer-capability-brief/);
+        assert.match(checks, /Avatarium manifest and physics sidecars/);
+        assert.match(checks, /Cinemo deliveries/);
+      }
       content = content.slice(0,split);
     } else if (file.path === 'vite.config.cjs') {
       assert.match(content,/codeSplitting/);

@@ -45,6 +45,8 @@ export async function playtestBuild(snapshot,keys,signal){
     const visible=`location.origin==='https://game.invalid' && !document.querySelector('[data-maverick-loading]') &&
       [...document.querySelectorAll('canvas')].some(c=>c.width&&c.height&&c.clientWidth&&c.clientHeight)`
     for(let i=0;!(await evaluate(visible));i++){
+      if(errors.some(message=>message?.includes('webgl2-unavailable')))
+        throw Error('Production game did not show a canvas. WebGL2 is unavailable in the playtest browser.')
       if(i>=200||errors.length)throw Error('Production game did not show a canvas.')
       await wait(100,undefined,{signal})
     }

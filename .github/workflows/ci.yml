@@ -24,9 +24,25 @@ jobs:
       - run: npm run test:pilots
       - run: npm run verify:room
       - run: npm run verify:delivery
+      # Only the trusted disposable games below need the headless WebGL fallback.
+      # The MCP server inherits PATH through the SDK's stdio environment filter.
+      - name: Enable software WebGL for hosted game checks
+        shell: bash
+        run: |
+          chrome="$(command -v google-chrome)"
+          bin="$(mktemp -d "$RUNNER_TEMP/maverick-chrome.XXXXXXXX")"
+          printf '#!/bin/bash\nexec %q --use-angle=swiftshader --enable-unsafe-swiftshader "$@"\n' "$chrome" > "$bin/google-chrome"
+          chmod 700 "$bin/google-chrome"
+          echo "$bin" >> "$GITHUB_PATH"
+          echo "QA_CHROME_BIN=$bin/google-chrome" >> "$GITHUB_ENV"
       - run: npm run verify:mcp
       - run: npm run verify:workspace
       - run: npm run verify:player
       - run: npm run verify:room-starter
       - run: npm run verify:starters
       - run: npm run test:studios
+      - name: Release test browser wrapper
+        if: always() && env.QA_CHROME_BIN != ''
+        run: |
+          unlink "$QA_CHROME_BIN"
+          rmdir "$(dirname "$QA_CHROME_BIN")"
