@@ -6,6 +6,7 @@ import {randomUUID,createHash} from 'node:crypto'
 import {scenarioRevision} from './scenarios.mjs'
 import {createGame,previewGame,wizardReceipt,inspect} from './workspace.mjs'
 import {checkedWebBuild} from './editor/web-build.mjs'
+import {deliveryTargets} from './desktop-electron/targets.mjs'
 import {deliver} from './delivery.mjs'
 import {operations,checks} from './mcp-jobs.mjs'
 import fs from 'node:fs'
@@ -20,7 +21,7 @@ import {openManagedProject,readManagedScene} from './editor/managed-project.mjs'
 import {scenarioService} from './scenario-service.cjs'
 import {runGate} from './editor/ide-service.cjs'
 
-const version='0.18.0'
+const version='0.19.0'
 const text={type:'string',minLength:1,maxLength:160}
 const long={type:'string',minLength:1,maxLength:32000}
 const digest={type:'string',pattern:'^[a-f0-9]{64}$'}
@@ -195,7 +196,7 @@ export function registry({root,create=false,write=false,execute=false,playtest=f
   if(cinematic)add('import_cinematic','Preview one approved cinematic delivery at a new local resource ID and game trigger. Review before apply_bundle.',
     object({...scope,manifest:digest,artifactId:text,sourceRevision:text,id:slug,trigger:slug}),
     'read',input=>cinematic.preview(input))
-  if(cast)add('import_character','Preview one approved local device pack tier for a new or existing Room actor. Apply the reviewed proposal with apply_bundle.',
+  if(cast)add('import_character','Preview one approved local manual or device pack tier for a new or existing Room actor. Apply the reviewed proposal with apply_bundle.',
     object({...scope,roomRevision:digest,manifest:digest,castProject:text,castRevision:text,member:text,
       lod:{enum:['gameplay','crowd','rts','cinematic']},actor:slug,replace:toggle,license:{type:'string',minLength:1,maxLength:500}}),
     'execute',input=>rooms.proposeCast(input,cast))
@@ -272,8 +273,8 @@ export function registry({root,create=false,write=false,execute=false,playtest=f
         return {revision:input.revision,file,buildId,diagnostics,bytes:image.length,sha256:createHash('sha256').update(image).digest('hex')}
       }finally{playing=false}
     })
-  if(output)add('package_game','Package a checked production build with the installed game delivery CLI.',
-    object({...scope,target:{enum:['web','windows','linux','mobile']},approved:flag,
+  if(output)add('package_game','Package a checked build. Bundled targets require the matching host, approved IDE runtime cache and game publisher.',
+    object({...scope,target:{enum:deliveryTargets},publisher:text,approved:flag,
       steam:object({app:text,depot:text,branch:text,packageId:text},['app','depot','branch'])},[...Object.keys(scope),'target','approved']),
     'write execute',input=>deliver(root,input,output))
   if(output)add('export_build','Build and write a checked web ZIP in the explicitly granted destination.',object({...scope,approved:flag}),

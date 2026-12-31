@@ -23,7 +23,8 @@ export async function withClientHome(root,client,run){
   }finally{
     // A client can release its process handle before Windows releases the
     // working directory. Recheck ownership on every bounded retry.
-    const deadline=Date.now()+12000
+    // Windows can retain the app-server's temporary plugins-clone directory.
+    const deadline=Date.now()+(process.platform==='win32'?60000:12000)
     for(;;){
       try{scope.dispose();break}
       catch(error){

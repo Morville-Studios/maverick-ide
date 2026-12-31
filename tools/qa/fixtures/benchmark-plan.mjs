@@ -5,7 +5,7 @@ const samples=['F','E'].flatMap((grade,i)=>['cpu','graphics','memory'].map(resou
   grade,resource,framesMs:series(16),cpuMs:series(2+i*2),gpuMs:series(2+i*2),bytes:2**(20+i)
 })))
 export default {
-  profile,engine:'1.2.1',build:'game-a',assets:'art-a',fixture:'synthetic',seed:5,tickHz:60,limits:{draws:60},
+  profile,engine:'1.3.1',build:'game-a',assets:'art-a',fixture:'synthetic',seed:5,tickHz:60,limits:{draws:60},
   calibration:()=>({profile,version:1,samples}),
   run(scenario,preset){
     const high=preset==='quality-high'

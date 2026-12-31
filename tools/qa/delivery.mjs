@@ -52,6 +52,7 @@ for(const target of targets){
   const result=deliver(root,{...input,target,steam},out)
   const folder=path.join(out,result.name)
   const data=JSON.parse(fs.readFileSync(path.join(folder,'delivery.json')))
+  assert.match(data.webZipSha256,/^[a-f0-9]{64}$/)
   assert.match(data.reviewedContent,/^[a-f0-9]{64}$/)
   assert.ok(Array.isArray(data.indexedAssets))
   assert.deepEqual(data.untrackedModels,['extra.glb'])

@@ -1,0 +1,11 @@
+# R13-25 · Shared save menu
+
+Maverick IDE 0.19.0, 30 December 2026. The [1.3.0 handoff](https://github.com/Morville-Studios/maverick/blob/master/docs/HANDOFF-130.md) and [concurrent save contract](https://github.com/Morville-Studios/maverick/blob/master/docs/CONCURRENT-SAVES.md) identify the engine as the owner of revision checks, storage and conflict handling. See the [candidate review](XR-019.md) for package verification. The [1.2.1 baseline](MAVERICK-1.2.md#consumer-review) had sessions and synchronous menus but lacked the shared menu binding.
+
+In Engine guide, expand **Bind the player menu to a shared save slot**. The guide checks the game's installed exports for both `createSessionSaveMenu` and `openSaveSession`. Use the example for a new IndexedDB campaign. Pass `saves` to the game shell and close `session` when the game ends. Only the menu writes the manual slot. This example uses explicit Load to resume. Games that restore before mounting must pass the observed slot and revision in the menu's `loaded` option. After a conflict, let the player choose how to reconcile progress. Never retry stale data with a newer revision.
+
+Existing game menus, slots and IDE workspace files remain unchanged. Keep the current synchronous menu for those games. Before an explicit migration, back up saves, stop old writers, import only into an untouched destination after consent and confirm recovery on a fresh session. Preserve the original store for rollback. Coordinate progress before resuming old writers. IndexedDB coordination covers the same origin and storage partition only.
+
+## Acceptance
+
+The installed 1.3.0 declarations accepted the guide example in a strict TypeScript check. Run `npm run verify:player` locally for browser proof. The test mounts that example on a disposable development page after the existing game tests. Two independent tabs share the campaign. Tab A saves stage 98. B's stale save must report a conflict, retain its local stage 1 and leave revision 1 unchanged. B loads 98, then A saves 99. B's stale delete must report a conflict and leave revision 2 and its envelope unchanged. Reloading B and choosing Load must restore stage 99. Closing the tabs releases the game sessions. Portable checks compile the example without opening tabs. Only the full local check exercises the menu.

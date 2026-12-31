@@ -18,7 +18,7 @@ function fixture(){
   const video=Buffer.concat([Buffer.from('1a45dfa3','hex'),Buffer.from('webm'),Buffer.alloc(16)])
   fs.writeFileSync(path.join(root,'sample.webm'),video)
   const artifact={schemaVersion:1,kind:'cinematic',ownerProduct:'Cinemo',artifactId:'test',sourceProject:'test',
-    revision:'r1',approval:{status:'approved',evidence:'qa-only'},license:'Fixture only',engine:'1.2.1',
+    revision:'r1',approval:{status:'approved',evidence:'qa-only'},license:'Fixture only',engine:'1.3.1',
     createdAt:new Date().toISOString(),files:{video:{file:'sample.webm',bytes:video.length,sha256:createHash('sha256').update(video).digest('hex')}}}
   function open(){
     fs.writeFileSync(source,JSON.stringify(artifact))
@@ -36,7 +36,7 @@ test('cinematic grants reject candidates, wrong engines and external media paths
   artifact.approval.status='approved'
   artifact.engine='1.0.0'
   assert.throws(open,/matching engine/)
-  artifact.engine='1.2.1'
+  artifact.engine='1.3.1'
   artifact.files.video.file='../sample.webm'
   assert.throws(open,/local WebM/)
 })

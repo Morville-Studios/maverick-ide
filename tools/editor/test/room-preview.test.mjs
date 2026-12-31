@@ -2,7 +2,28 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import * as engine from '@morvillestudios/maverick/production'
-import {budgetInspector,facialInspector} from '../room-preview.mjs'
+import {budgetInspector,facialInspector,poseSampler} from '../room-preview.mjs'
+
+test('intermediate inspection retains the full scene and never reads a stale pose',()=>{
+  const actor={id:'a'},other={id:'b'},next={...actor,seconds:1}
+  const frame={actors:[actor,other],nodes:[{id:'prop'}]}
+  for(const version of ['1.3.0','1.3.1','1.3.10',undefined,'1.3.1-rc']){
+    let status='ready',reads=0
+    const sample=poseSampler({
+      render(scene,options){
+        assert.deepEqual(scene.actors,[next,other])
+        assert.equal(scene.nodes,frame.nodes)
+        assert.deepEqual(options,['1.3.1','1.3.10'].includes(version)?{evaluateOnly:true}:undefined)
+        return {status}
+      },
+      readPose(id){reads++;return id}
+    },frame,actor,version)
+    assert.equal(sample(next),'a')
+    for(status of ['suspended','lost','disposed'])assert.throws(()=>sample(next),/Pose unavailable/)
+    assert.equal(reads,1)
+    assert.equal(frame.actors[0],actor)
+  }
+})
 
 test('Room actors share one model and preserve distinct poses through a 600-tick replay',async()=>{
   const bytes=Uint8Array.from(await readFile(new URL('../../qa/fixtures/room/amber.glb',import.meta.url))).buffer
@@ -36,8 +57,47 @@ test('Room actors share one model and preserve distinct poses through a 600-tick
   assert.deepEqual(restored.snapshot(),live.snapshot())
   const [lead,standby]=restored.frame().actors
   assert.notDeepEqual(lead.position,standby.position)
-  const grid=engine.createRoomSimulation({...engine.starterRoom(),landscape:[{x:0,y:0,z:0,color:0xffffff}]})
-  assert.throws(()=>grid.snapshot())
+  const painted={...engine.starterRoom(),landscape:[{x:0,y:0,z:0,color:0xffffff}]}
+  const grid=engine.createRoomSimulation(painted)
+  grid.step({x:1})
+  const saved=JSON.parse(JSON.stringify(grid.snapshot()))
+  assert.ok(saved.terrain)
+  const copy=engine.createRoomSimulation(painted)
+  copy.restore(saved)
+  assert.deepEqual(copy.snapshot(),saved)
+  assert.throws(()=>copy.restore({...saved,terrain:undefined}))
+  assert.deepEqual(copy.snapshot(),saved)
+  assert.equal(engine.createRoomSimulation(engine.starterRoom()).validateSnapshot(saved),false)
+})
+
+test('painted traffic preserves the waiting actor and its reservation owner for 600 ticks',()=>{
+  const scene={...engine.starterRoom(),bounds:[-4,-.5,4,1.5],
+    assets:[{id:'unit',bytes:1,sha256:'1'.repeat(64)}],
+    actors:[-3,3].map(x=>({id:x<0?'west':'east',asset:'unit',position:[x,0,0],
+      control:'patrol',route:[[-x,0,0]]})),
+    landscape:[{x:0,y:0,z:0}],
+    nodes:[-3,-1,0,1,2,3].map((x,i)=>({id:'divider'+i,shape:'box',
+      position:[x,.5,1],scale:[1,1,1],solid:true}))}
+  const start=actorCollisions=>engine.createRoomSimulation(scene,undefined,{actorCollisions})
+  const live=start(true)
+  for(let tick=0;tick<300;tick++){
+    live.step()
+    const agents=live.snapshot().terrain.agents
+    if(agents.some(a=>a.traffic.request)&&agents.some(a=>a.target))break
+  }
+  const mark=JSON.parse(JSON.stringify(live.snapshot()))
+  assert.ok(mark.terrain.agents.some(a=>a.traffic.request))
+  assert.ok(mark.terrain.agents.some(a=>a.target))
+  const wrong=start(false),before=wrong.snapshot()
+  assert.throws(()=>wrong.restore(mark))
+  assert.deepEqual(wrong.snapshot(),before)
+  const resumed=start(true)
+  resumed.restore(mark)
+  for(let i=0;i<600;i++){
+    live.step()
+    resumed.step()
+    assert.deepEqual(resumed.snapshot(),live.snapshot(),'traffic tick '+live.tick)
+  }
 })
 
 test('Room preview budgets cap workers and keep telemetry separate from simulation',async()=>{

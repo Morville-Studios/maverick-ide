@@ -8,24 +8,29 @@ const origin = 'game://' + name
 const data = path.join(app.getPath('appData'), 'MaverickGames', name)
 fs.mkdirSync(data, {recursive:true})
 app.setPath('userData', data)
-app.setAppUserModelId('MaverickGames.' + name)
+if(process.platform==='win32')app.setAppUserModelId('MaverickGames.' + name)
 app.commandLine.appendSwitch('disable-background-networking')
 protocol.registerSchemesAsPrivileged([{scheme:'game', privileges:{
   standard:true, secure:true, supportFetchAPI:true, corsEnabled:true
 }}])
 
-const files = new Set(require('./inventory.json').map(f => '/' + f.path))
+const {createHash} = require('node:crypto')
+const files = new Map(require('./inventory.json').map(f => ['/' + f.path,f.sha256]))
 const types = {html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',
   json:'application/json',wasm:'application/wasm',glb:'model/gltf-binary',gltf:'model/gltf+json',
   png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',svg:'image/svg+xml',
-  woff:'font/woff',woff2:'font/woff2',ttf:'font/ttf',mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg'}
-const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' blob:; font-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+  woff:'font/woff',woff2:'font/woff2',ttf:'font/ttf',mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg',mp4:'video/mp4',webm:'video/webm',vtt:'text/vtt',avif:'image/avif'}
+// Only the wizard’s fixed loading timer is inline. See desktop.test.mjs.
+const csp = "default-src 'none'; script-src 'self' 'sha256-f4c2In/tgJQ27GjrlMREBTWh+eJuTOyBPzUc7PK9Mgs='; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' blob:; font-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 async function resource(request) {
   const url = new URL(request.url)
-  const file = url.pathname === '/' ? '/index.html' : decodeURIComponent(url.pathname)
+  let file
+  try { file = url.pathname === '/' ? '/index.html' : decodeURIComponent(url.pathname) }
+  catch { return new Response(null,{status:400}) }
   if (!request.url.startsWith(origin + '/') || request.method !== 'GET' || !files.has(file))
     return new Response(null, {status:404})
   const bytes = await fs.promises.readFile(path.join(__dirname,'web',file))
+  if(createHash('sha256').update(bytes).digest('hex')!==files.get(file))return new Response(null,{status:500})
   return new Response(bytes, {headers:{
     'Content-Type':types[path.extname(file).slice(1).toLowerCase()] || 'application/octet-stream',
     'Content-Security-Policy':csp, 'X-Content-Type-Options':'nosniff', 'Cache-Control':'no-store'

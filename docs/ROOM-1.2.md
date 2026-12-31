@@ -2,7 +2,7 @@
 
 ## Resume an exact simulation tick
 
-In a new Room project, pause Play and open **Simulation checkpoint**. Choose **Capture**, step or play, then pause and choose **Restore**. Stop returns to the beginning. Restore can still bring back the captured tick until the Room changes or the tab closes. The checkpoint uses the installed game's `snapshot`, `validateSnapshot` and `restore` methods. Painted landscapes are unsupported in snapshot version 1 and the controls explain why. No editor revision or player save slot changes.
+In a new Room project, pause Play and open **Simulation checkpoint**. Choose **Capture**, step or play, then pause and choose **Restore**. Stop returns to the beginning. Restore can still bring back the captured tick until the Room changes or the tab closes. The checkpoint uses the installed game's `snapshot`, `validateSnapshot` and `restore` methods. Maverick 1.2.1 cannot capture painted terrain. The 0.19 editor checks capability on reset and supports the terrain extension and active reservations on Maverick 1.3.0. Keep the same room and collision settings for restoration. No editor revision or player save slot changes.
 
 The engine captures controller, motion and patrol state. If a script owns a timer, puzzle state or score, export both synchronous functions below from `src/game/RoomBehavior.ts`. Return plain cloneable data and refresh the HUD after restoring it. Avoid nested game or asset references. The Studio supplies only the state it captured in this tab.
 

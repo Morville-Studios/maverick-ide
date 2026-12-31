@@ -51,7 +51,7 @@ serveStdio(()=>{
     return result
   }
   const session=registry({root,cast,cinematic,control:values.studio?control:undefined,playtest:values.playtest,create,checkGrant,recordSkill,write:values.write,execute:values.execute,output})
-  const version='0.18.0'
+  const version='0.19.0'
   const receipts=values['test-receipts']??path.join(os.homedir(),'.maverick-ide')
   fs.mkdirSync(receipts,{recursive:true})
   function recordSkill(receipt){

@@ -32,7 +32,11 @@ if(pilot){
   fs.copyFileSync(new URL('./scenery-fixture.mjs',import.meta.url),path.join(root,'tools/scenery-preview.mjs'))
   assert.ok(!fs.existsSync(path.join(root,'tools/editor')))
   const dependencies=JSON.parse(fs.readFileSync(path.join(root,'package.json'))).devDependencies
-  assert.equal(dependencies['@morvillestudios/maverick'],'1.2.1')
+  assert.equal(dependencies['@morvillestudios/maverick'],'1.3.1')
+  const vrSource=fs.readFileSync(path.join(root,'tools/room-vr.js'),'utf8')
+  assert.match(vrSource,/startXRSession3D/)
+  fs.appendFileSync(path.join(root,'tools/room-entry.js'),"\nimport {rendererVersion3D as qaVersion} from '@morvillestudios/maverick/cinematic'\nglobalThis.qaRendererVersion=qaVersion\n")
+  assert.doesNotMatch(vrSource,/startLegacyRoomVR|requestSession\(|requestAnimationFrame\(/)
   assert.ok(!JSON.stringify(dependencies).includes('@modelcontextprotocol'))
   for(const file of ['relay.mjs','relay.d.mts'])fs.copyFileSync(new URL('./fixtures/room/'+file,import.meta.url),path.join(root,'src/game',file))
   fs.copyFileSync(new URL('./fixtures/room/relay-test.mjs',import.meta.url),path.join(root,'tools/playtest.mjs'))
@@ -206,7 +210,13 @@ try{
   await click('undo')
   assert.equal(await evaluate(count),baseline+1)
   await click('stairs')
-  if(synthetic)assert.equal(await evaluate("document.querySelector('#room-mark').disabled"),true)
+  if(synthetic){
+    await click('room-mark')
+    await until("document.querySelector('#room-mark-status').textContent==='Captured tick 0'")
+    await click('room-restore')
+    await until("document.querySelector('#status').textContent==='Restored Room tick 0'")
+    console.log('PASS painted Room checkpoint and restore')
+  }
   await click('avoid')
   assert.equal(await evaluate("document.querySelector('#avoid').checked"),true)
   await click('avoid')
@@ -470,7 +480,11 @@ try{
   const probe=path.join(root,'room-take.mjs')
   fs.copyFileSync(new URL('./room-take.mjs',import.meta.url),probe,fs.constants.COPYFILE_EXCL)
   try{
-    const take=await evaluate("import('/room-take.mjs').then(m=>m.verifyTake("+JSON.stringify(room)+"))")
+    const {precision,...take}=await evaluate("import('/room-take.mjs').then(m=>m.verifyTake("+JSON.stringify(room)+","+pilot+"))")
+    if(pilot){
+      assert.ok(['float32Blend','fallback'].includes(precision))
+      console.log('PASS six zero-draw pose comparisons, visible seek and camera precision:',precision)
+    }
     assert.deepEqual(take,{events:1,restores:2,accepted:[107,108,109],complete:true})
     console.log('Two-actor dialogue, camera cut, seek, skip, 1080p resume and 4K readback passed')
     // Leave the editor before removing its dynamically imported verification module.
@@ -493,6 +507,22 @@ try{
     }
     await navigate('about:blank')
   }finally{fs.unlinkSync(probe)}
+  if(pilot){
+    const response=await fetch(origin(dev)+'/room.json')
+    assert.match(response.headers.get('content-type')??'',/application\/json/)
+    assert.deepEqual(await response.json(),room)
+    await send('Page.addScriptToEvaluateOnNewDocument',{source:`
+      const logError=console.error
+      console.error=(...args)=>{
+        if(args[0]==='Room loading')window.roomError=String(args[1]?.reason?.stack??args[1]?.reason??args[1])
+        logError(...args)
+      }`})
+    await navigate(origin(dev)+'/')
+    await until("window.roomError || !document.querySelector('[data-maverick-loading]') && document.querySelector('#game-root canvas') && document.querySelector('#room-backend')?.textContent && performance.getEntriesByType('resource').filter(r=>r.name.endsWith('.glb')).length>=2",180000)
+    assert.equal(await evaluate("window.roomError??'ready'"),'ready')
+    console.log('PASS live first-save Room JSON and development preview')
+    await navigate('about:blank')
+  }
   await dev.close()
   dev=undefined
   built=await preview({...config,preview:address})
@@ -513,6 +543,8 @@ try{
   await until("document.querySelectorAll('#game-root canvas').length===1 && performance.getEntriesByType('resource').filter(r=>r.name.endsWith('.glb')).length>=2 && window.roomDraws>0 && window.particleDraws>0",180000)
   assert.equal(await evaluate("document.querySelectorAll('[data-maverick-shell] [data-options]').length"),1)
   if(synthetic){
+    assert.equal(await evaluate('globalThis.qaRendererVersion'),'1.3.1')
+    console.log('PASS live production renderer 1.3.1 and managed XR source')
     await until("document.getElementById('room-backend')?.dataset.streamTier==='crowd'",30000)
     console.log('PASS standalone performance profile selected crowd tier')
   }

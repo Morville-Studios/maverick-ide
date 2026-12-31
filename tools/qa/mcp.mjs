@@ -23,7 +23,7 @@ const root=path.join(base,'game')
 const output=path.join(base,'output')
 fs.mkdirSync(output)
 fs.mkdirSync(root)
-const creator=new Client({name:'wizard-qa',version:'0.18.0'},{versionNegotiation:{mode:'auto'}})
+const creator=new Client({name:'wizard-qa',version:'0.19.0'},{versionNegotiation:{mode:'auto'}})
 try{
   await creator.connect(new StdioClientTransport({command:process.execPath,args:['tools/mcp.mjs','--create-in',root,'--write','--test-receipts',base]}))
   const invoke=(key,args)=>creator.callTool({name:'maverick_ide.'+key,arguments:args})
@@ -79,7 +79,7 @@ const files=['azure.glb','amber.glb'].map(name=>{
 const {pack}=devicePack(base,files)
 const media=portable?[]:['--cinematic',await cinematicFixture(base),'--playtest']
 for(const writable of [false,true]){
-  const client=new Client({name:'maverick-qa',version:'0.18.0'},{versionNegotiation:{mode:'auto'}})
+  const client=new Client({name:'maverick-qa',version:'0.19.0'},{versionNegotiation:{mode:'auto'}})
   const transport=new StdioClientTransport({command:process.execPath,
     args:['tools/mcp.mjs','--project',root,'--test-receipts',base,...(writable?['--execute','--cast',pack,...media,'--write','--output',output]:[])]})
   await client.connect(transport,writable?{}:{prior:{kind:'legacy'}})
@@ -95,7 +95,7 @@ for(const writable of [false,true]){
     const {projectId,revision,engine,cast,cinematic}=await call('capabilities')
     assert.equal(Boolean(cast),writable)
     const scope={projectId,revision}
-    assert.equal(engine,'1.2.1')
+    assert.equal(engine,'1.3.1')
     assert.equal(tools.some(t=>t.name.endsWith('apply_bundle')),writable)
     assert.equal(tools.some(t=>t.name.endsWith('analyze_game')),writable)
     if(writable){
@@ -339,7 +339,7 @@ async function request(action,data={}){
   assert.ok(response.ok,value.error)
   return value
 }
-const attached=new Client({name:'attached',version:'0.18.0'},{versionNegotiation:{mode:'auto'}})
+const attached=new Client({name:'attached',version:'0.19.0'},{versionNegotiation:{mode:'auto'}})
 try{
   const {revision,root:canonical}=await request('inspect')
   const {session,url}=await request('open',{root:canonical,revision,trust:true})

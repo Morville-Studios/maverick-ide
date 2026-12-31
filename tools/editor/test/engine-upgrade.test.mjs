@@ -14,7 +14,7 @@ const version=require('../../../package.json').dependencies[engine]
 test('all project pins match the installed public module inventory',async()=>{
   const installed=projectEngine(fileURLToPath(new URL('../../../',import.meta.url)))
   const result=await inventory(installed)
-  assert.equal(version,'1.2.1')
+  assert.equal(version,'1.3.1')
   assert.equal(result.version,version)
   assert.equal(result.modules.length,Object.keys(installed.manifest.exports).length)
   assert.ok(result.modules.every(m=>m.members.length))
@@ -24,7 +24,7 @@ test('all project pins match the installed public module inventory',async()=>{
     assert.ok(production.members.some(m=>m.name===name&&!m.typeOnly),name)
   }
   const root=result.modules.find(m=>m.specifier===engine)
-  for(const name of ['SaveManager','createSaveMenu','GameAssetDelivery','FixedReplay','captureInputFrame','RuntimeDiagnostics','readGamePreferences','openSaveSession','FixedCadence']) assert.ok(root.members.some(m=>m.name===name&&!m.typeOnly),name)
+  for(const name of ['SaveManager','createSaveMenu','createSessionSaveMenu','GameAssetDelivery','FixedReplay','captureInputFrame','RuntimeDiagnostics','readGamePreferences','openSaveSession','FixedCadence']) assert.ok(root.members.some(m=>m.name===name&&!m.typeOnly),name)
   const analysis=result.modules.find(m=>m.specifier===engine+'/analysis')
   for(const name of ['benchmarkGame','draftGameRequirements','compareGameRequirements','inspectScenery3D','previewBudgets'])
     assert.ok(analysis.members.some(m=>m.name===name&&!m.typeOnly),name)
@@ -121,7 +121,7 @@ test('Play connects built-in element timing and preserves game-owned diagnostics
   assert.ok(scene.Elements.diagnostics)
 })
 
-test('1.2.1 services are optional, validate requirements and stay scoped to the game',()=>{
+test('1.3.1 services are optional, validate requirements and stay scoped to the game',()=>{
   const opts={projectName:'service-test',projectId:'island',width:640,height:360}
   const render=settings=>Object.fromEntries(renderWizardProject(manifest,{...opts,...settings}).files.map(f=>[f.path,Buffer.from(f.bytes).toString()]))
   const original=render({})

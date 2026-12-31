@@ -1,5 +1,6 @@
 import {shareSimulation} from './room-sharing.js'
-import {budgetInspector,facialInspector} from './room-preview.mjs'
+import {budgetInspector,facialInspector,poseSampler} from './room-preview.mjs'
+import * as cinematic from '@morvillestudios/maverick/cinematic'
 import * as render from '@morvillestudios/maverick/render3d'
 import {roomPortraits} from './room-portraits.mjs'
 import {inspectRoute,navigationAvailable} from './room-navigation.mjs'
@@ -47,14 +48,11 @@ $('inspect-frame').onclick=()=>action(()=>{
   if(!simulation)return
   if(running)$('play').click()
   const frame=simulation.frame()
-  const inspected=inspectFrame(view,()=>display.draw(frame,room.shading,room.particles,simulation.tick/60))
-  const actors=[]
   try{
+    const inspected=inspectFrame(view,()=>display.draw(frame,room.shading,room.particles,simulation.tick/60))
+    const actors=[]
     for(const actor of frame.actors??[]){
-      const sample=next=>{
-        view.render({...frame,actors:frame.actors.map(value=>value===actor?next:value)})
-        return view.readPose(actor.id)
-      }
+      const sample=poseSampler(view,frame,actor,Reflect.get(cinematic,'rendererVersion3D'))
       const info=loaded.get(actor.asset)
       const {diagnostics}=evaluatePose(info,actor,sample,{seconds:simulation.tick/60,diagnostics:true})
       actors.push({id:actor.id,position:actor.position,writers:diagnostics.writers.length,overlaps:diagnostics.overlaps})
@@ -150,10 +148,10 @@ const faces=facialInspector({$,view,engine,draw,status})
 budgetInspector($)
 const captureState=Reflect.get(behavior,'captureRoomState')
 const restoreState=Reflect.get(behavior,'restoreRoomState')
-let checkpoint
+let checkpoint,terrainSnapshotError
 function checkpointControls(){
   const reason=!simulation?.snapshot?'Requires Room snapshots in Maverick 1.2.1.':
-    room.landscape?.length?'Painted landscapes do not support snapshots.':
+    terrainSnapshotError?terrainSnapshotError:
     (captureState!==undefined||restoreState!==undefined)&&(typeof captureState!=='function'||typeof restoreState!=='function')?
       'Export both captureRoomState and restoreRoomState in RoomBehavior.ts.':''
   $('room-mark').disabled=!!reason||busy||running
@@ -350,6 +348,11 @@ function reset(keepCheckpoint=false){
     $('avoid').checked=false
     simulation=createRoomSimulation(room,roomInput)
     $('avoid-info').textContent='Collision preview off · '+error.message
+  }
+  terrainSnapshotError=''
+  // Older game pins expose snapshot() but reject painted terrain.
+  if(room.landscape?.length&&simulation.snapshot){
+    try{simulation.snapshot()}catch(error){terrainSnapshotError='Terrain checkpoint unavailable · '+error.message}
   }
   draw();lock()
 }

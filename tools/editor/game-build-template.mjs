@@ -21,14 +21,16 @@ const three = { name: 'three-core', test: core };
 // Keep the loader pair lazy. The preload helper belongs to the renderer,
 // which imports the loaders, to avoid a cycle through the game entry.
 const gpuGroups = [
-  { name: 'gpu-backend', test: /\/@morvillestudios\/maverick\/dist\/render3d\/webgpu-(?:surface|presentation)|\/three\/src\/renderers\/(?:webgpu|webgl-fallback)\// },
+  // Both lazy backends extend the same base. Keep it with its only consumers.
+  { name: 'gpu-backend', test: /\/@morvillestudios\/maverick\/dist\/render3d\/webgpu-(?:surface|presentation)|\/three\/src\/renderers\/(?:(?:webgpu|webgl-fallback)\/|common\/Backend\.js$)/ },
   { name: 'three-gpu', test: /\/three\/src\/(?:renderers\/common|nodes|materials\/nodes)\// },
 ];
 const gameGroups = [
   ...gpuGroups,
   actors,
   shaders,
-  { name: 'maverick-render', test: id => webgl.test(id) || rendering.test(id) || preload.test(id) },
+  // WebGLUtils only needs constants and color management from three-core.
+  { name: 'maverick-render', test: id => (webgl.test(id) && !id.endsWith('/WebGLUtils.js')) || rendering.test(id) || preload.test(id) },
   three,
   game,
 ];
@@ -77,12 +79,6 @@ const gameChunks = {
   transform(source, id) {
     // Package the offline loading mark as a local, content-hashed PNG.
     if (/\/@morvillestudios\/maverick\/dist\/esm\/index\.js$/.test(id)) {
-      // Only the audited 1.2.1 release. These 81 no-argument TypeScript class
-      // factories only define local constructors and methods. Keep referenced
-      // classes and leave other engine versions and all game code untouched.
-      if (require('node:crypto').createHash('sha256').update(source).digest('hex') === 'f275e0871a3a8f63fb0bf11b3090172468ba56d51920760448140593daa6afc9') {
-        source = source.replace(/(var \w+ = )\/\*\* @class \*\/ (?=\(function \(\) \{)/g, '$1/* @__PURE__ */ ');
-      }
       const code = source.replace(/(\bvar mark = )'data:image\/png;base64,([A-Za-z0-9+/=]+)'/, (_, declaration, data) => {
         const ref = this.emitFile({ type: 'asset', name: 'loading-mark.png', source: Buffer.from(data, 'base64') });
         return declaration + 'import.meta.ROLLUP_FILE_URL_' + ref;
@@ -100,7 +96,10 @@ const gameChunks = {
       if (keepSpacing) return clean;
       return clean.replace(/,[ \t]+/g, ',').replace(/\( +/g, '(').replace(/ +\)/g, ')')
         .replace(/ *([;{}]) */g, '$1')
-        .replace(/ +([+*\/-]?=|==|!=|<=|>=|\*|\/|\+|-) +(?![+*\/-])/g, '$1');
+        .replace(/ +([+*\/-]?=|==|!=|<=|>=|\*|\/|\+|-) +(?![+*\/-])/g, '$1')
+        .replace(/^(?!#).+$/gm, line => line.replace(/[ \t]*([\[\]?:])[ \t]*/g, '$1')
+          .replace(/ +(>=?|<=?|&&|\|\|) +/g, '$1').replace(/[ \t]+/g, ' '))
+        .replace(/^(?!#)(.*[;{}])\n(?=[^#\n\x60])/gm, '$1');
     });
     return { code, map: null };
   },
@@ -111,6 +110,7 @@ const gameChunks = {
       resolve: { alias: aliases },
       build: {
         rolldownOptions: {
+          optimization: { inlineConst: true },
           output: { codeSplitting: { includeDependenciesRecursively: false, groups } },
         },
       },

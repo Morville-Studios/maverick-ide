@@ -1,14 +1,6 @@
-import * as xr from '@morvillestudios/maverick/xr'
-import { legacyRoomSession } from './room-vr-legacy-template.mjs'
-
-// Select once in the IDE. No fallback session loop ships with the managed path.
-export function renderRoomVR(api) {
-  const managed = ['supportsVR3D','startXRSession3D','createHeadset','attachXRInput']
-    .every(name => typeof api[name] === 'function')
-  const imports = managed ? 'createHeadset, attachXRInput, supportsVR3D, startXRSession3D' : 'createHeadset, attachXRInput'
-  return `import { ${imports} } from '@morvillestudios/maverick/xr'
+export const roomVRSource = `import { createHeadset, attachXRInput, supportsVR3D, startXRSession3D } from '@morvillestudios/maverick/xr'
 import { Group, CanvasTexture, SpriteMaterial, Sprite, SRGBColorSpace } from 'three'
-${managed ? '' : legacyRoomSession}
+
 function mountCue(rig, signal) {
   const label = document.createElement('canvas')
   label.width = 1024
@@ -52,7 +44,7 @@ export function mountRoomVR({host, session, signal, suspend, resume, resetClock,
   button.textContent = 'Enter VR'
   host.append(button)
   let active
-  void ${managed?'supportsVR3D':'legacySupport'}().then(available => {
+  void supportsVR3D().then(available => {
     if (!signal.aborted) button.hidden = !available
   }).catch(() => { button.hidden = true })
   signal.addEventListener('abort', () => {
@@ -80,7 +72,7 @@ export function mountRoomVR({host, session, signal, suspend, resume, resetClock,
     }
     try {
       const canvas = session.canvas
-      active = ${managed?'startXRSession3D':'startLegacyRoomVR'}(canvas, {
+      active = startXRSession3D(canvas, {
         setup(xr, lifetime) {
           if (session.canvas !== canvas || !canEnter()) throw Error('Graphics changed during entry. Retry.')
           suspended = true
@@ -96,7 +88,7 @@ export function mountRoomVR({host, session, signal, suspend, resume, resetClock,
           })
           try {
             input = attachXRInput(headset,{
-              press:pointer => { ${managed?'':"if (xr.visibilityState === 'visible') "}held.add(pointer) },
+              press:pointer => { held.add(pointer) },
               up:pointer => held.delete(pointer),
               cancel:pointer => held.delete(pointer),
               menu:() => { leave = true },
@@ -146,6 +138,3 @@ export function mountRoomVR({host, session, signal, suspend, resume, resetClock,
   }
 }
 `
-}
-
-export const roomVRSource = renderRoomVR(xr)

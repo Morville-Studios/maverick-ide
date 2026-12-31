@@ -49,7 +49,8 @@ export async function browserSession(binary,ff=false,{signal,flags=[],url='about
   async function remove(){
     // Retry the owned root, never recursively multiply retry delays at
     // every level of Chromium's cache while Windows releases file handles.
-    const deadline=Date.now()+12000
+    // Edge can retain Default/load_statistics.db after process exit under load.
+    const deadline=Date.now()+(process.platform==='win32'?30000:12000)
     for(;;){
       try{return await fs.promises.rm(profile,{recursive:true,force:true})}
       catch(error){

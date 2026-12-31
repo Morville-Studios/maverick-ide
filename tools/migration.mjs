@@ -33,12 +33,12 @@ export function planMigration(project,source){
     tools.push({key,line:i+1,before:lines[i]?.slice(0,160)??'(absent)',after:next[i]?.slice(0,160)??'(absent)'})
   }
   if(project.pin===current.version)return {...plan,reason:'Already on the IDE target.'}
-  if(!['1.0.0','1.1.0'].includes(project.pin)||current.version!=='1.2.1'||project.locked!==project.pin)
-    return {...plan,reason:'Automatic migration requires a matched 1.0.0 or 1.1.0 package and npm lockfile.'}
+  if(!['1.0.0','1.1.0','1.2.1','1.3.0'].includes(project.pin)||current.version!=='1.3.1'||project.locked!==project.pin)
+    return {...plan,reason:'Automatic migration requires a matched 1.0.0, 1.1.0, 1.2.1 or 1.3.0 package and npm lockfile.'}
   const lock=JSON.parse(read('package-lock.json'))
   const previous=lock.packages[entry]
   if(lock.lockfileVersion!==3||lock.packages['']?.[kind]?.[engine]!==project.pin||
-    previous.link||!isDeepStrictEqual(compatibility(previous),compatibility({...current,bin:{'maverick-deliver':current.bin['maverick-deliver']}}))||
+    previous.link||!isDeepStrictEqual(compatibility(previous),compatibility(['1.2.1','1.3.0'].includes(project.pin)?current:{...current,bin:{'maverick-deliver':current.bin['maverick-deliver']}}))||
     (pkg.dependencies?.[engine]&&pkg.devDependencies?.[engine]))
     return {...plan,reason:'Dependency graph differs. Review with npm in a separate project copy.'}
   pkg[kind][engine]=current.version

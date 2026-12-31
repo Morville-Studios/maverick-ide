@@ -165,7 +165,7 @@ test('scene review rejects same-file edits without rebasing and undo preserves a
   assert.equal(fs.readFileSync(scene,'utf8'),edited)
   assert.deepEqual(fs.readFileSync(other),separate)
 })
-for(const legacy of ['1.0.0','1.1.0'])test(legacy+' migration preview leaves custom tools intact and requires explicit approval',async()=>{
+for(const legacy of ['1.0.0','1.1.0','1.2.1','1.3.0'])test(legacy+' migration preview leaves custom tools intact and requires explicit approval',async()=>{
   const {create,folder,run,review}=setup()
   const {root}=await create('legacy')
   const pkg=path.join(root,'package.json')
@@ -175,7 +175,7 @@ for(const legacy of ['1.0.0','1.1.0'])test(legacy+' migration preview leaves cus
   fs.writeFileSync(pkg,JSON.stringify(data))
   const key='node_modules/'+engine
   const current=JSON.parse(fs.readFileSync('package-lock.json')).packages[key]
-  const locked={lockfileVersion:3,packages:{'':data,[key]:{...current,version:legacy,bin:{'maverick-deliver':'tools/desktop/deliver.mjs'},dev:true}}}
+  const locked={lockfileVersion:3,packages:{'':data,[key]:{...current,version:legacy,bin:['1.2.1','1.3.0'].includes(legacy)?current.bin:{'maverick-deliver':'tools/desktop/deliver.mjs'},dev:true}}}
   fs.writeFileSync(path.join(root,'package-lock.json'),JSON.stringify(locked))
   const custom=path.join(root,'tools/project.cjs')
   fs.appendFileSync(custom,'\n// owner note\n')
@@ -185,9 +185,9 @@ for(const legacy of ['1.0.0','1.1.0'])test(legacy+' migration preview leaves cus
   assert.ok(details.migration.tools.some(item=>item.key==='tools/project.cjs'))
   await assert.rejects(run({...details,action:'migrate',destination}),/approval/)
   assert.deepEqual(fs.readdirSync(destination),[])
-  const migrated=await run({...await review(game),action:'migrate',destination,confirmation:'MIGRATE legacy 1.2.1'})
-  assert.equal(migrated.locked,'1.2.1')
-  assert.equal(migrated.pin,'1.2.1')
+  const migrated=await run({...await review(game),action:'migrate',destination,confirmation:'MIGRATE legacy 1.3.1'})
+  assert.equal(migrated.locked,'1.3.1')
+  assert.equal(migrated.pin,'1.3.1')
   assert.equal((await run({action:'inspect',root})).revision,game.revision)
   assert.deepEqual(fs.readFileSync(custom),fs.readFileSync(path.join(destination,'tools/project.cjs')))
 })

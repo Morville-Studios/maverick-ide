@@ -34,9 +34,19 @@ export function castGrant(root,file){
   return {summary,async preview(input,room){
     if(input.manifest!==sha256)throw Error('Review the approved manifest digest first.')
     const engine=await import(pathToFileURL(production))
-    if(!engine.deviceCharacter3D)throw Error('This game needs device character support. Review the engine pin.')
-    const pack=engine.deviceCharacter3D(build,input.castProject,input.castRevision,input.member)
-    const entry=pack.costs.find(e=>e.lod===input.lod)
+    if(build.projectId!==input.castProject||build.revision!==input.castRevision)throw Error('Unexpected character build.')
+    // Manual exports select an explicit member and tier. Never downgrade
+    // a malformed device pack to a manual selection.
+    let pack,entry
+    if('deviceProfile' in build||'characters' in build){
+      if(!engine.deviceCharacter3D)throw Error('This game needs device character support. Review the engine pin.')
+      if(!build.deviceProfile||!Array.isArray(build.characters))throw Error('Incomplete device character build.')
+      pack=engine.deviceCharacter3D(build,input.castProject,input.castRevision,input.member)
+      entry=pack.costs.find(e=>e.lod===input.lod)
+    }else{
+      if(!engine.castEntry)throw Error('This game needs cast support. Review the engine pin.')
+      entry=engine.castEntry(build,input.member,input.lod)
+    }
     if(!entry||!/^[-\w]+(?:\.\w+)?\.glb$/.test(entry.file))throw Error('Invalid or unavailable tier.')
     const data=checked(entry)
     const info=engine.inspectGLB(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength))
@@ -59,7 +69,7 @@ export function castGrant(root,file){
     const change={id:actor.id,from:previous??null,to:actor,manifest:sha256,license:input.license,
       castProject:build.projectId,castRevision:build.revision,member:entry.id,lod:entry.lod,rig:entry.rigProfile,
       rigVersion:entry.rigVersion,bytes:entry.bytes,model:entry.sha256,clips:info.clips,
-      materials:pack.manifest.variants.find(v=>v.member===entry.id)?.materials??[],
+      materials:pack?.manifest.variants.find(v=>v.member===entry.id)?.materials??[],
       review:'Check material appearance, binding references and rights in Room Studio and Creation plan.'}
     return {change,read:()=>checked(entry)}
   }}

@@ -110,7 +110,8 @@ export async function openGame(directory,{port=0,open=false,tabs,control}={}){
     '@morvillestudios/maverick/production','@morvillestudios/maverick/cinematic']} : {}
   const server=await createServer({root,configFile:false,plugins,optimizeDeps,logLevel:'error',
     server:{host:'127.0.0.1',port,hmr:false,open:open?prefix+'index.html':false,
-      watch:{ignored:['**/.maverick-room/**','**/public/room.json*']}}})
+      // Vite indexes new public files through watcher events, even without HMR.
+      watch:{ignored:['**/.maverick-room/**']}}})
   try{await server.listen();return server}catch(e){await server.close();throw e}
 }
 export async function openHub({open=false,settings}={}){

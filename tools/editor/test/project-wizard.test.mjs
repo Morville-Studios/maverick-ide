@@ -33,6 +33,13 @@ test('production shader compaction preserves directives and skips game and dynam
   assert.equal(plugin.transform(dynamic, id).code, dynamic);
 });
 
+test('shader compaction preserves preprocessor boundaries and word separators', () => {
+  const [plugin] = runInNewContext(gameBuildConfig(), { module: {}, require }).plugins;
+  const input = 'export default /* glsl */`\n#define STEP(x) x [ 0 ]\nuniform  float weights [ 4 ];\nfloat f = ok ? weights [ 0 ] : 0.;\n`;';
+  const {code} = plugin.transform(input, '/three/src/renderers/shaders/ShaderChunk/example.glsl.js');
+  assert.ok(code.includes('#define STEP(x) x [ 0 ]\nuniform float weights[4];float f=ok?weights[0]:0.;\n`'));
+});
+
 test('production shaders retain Maverick material and animation replacement text', () => {
   const [plugin] = runInNewContext(gameBuildConfig(), { module: {}, require }).plugins;
   const engine = createRequire(require.resolve('@morvillestudios/maverick'));
@@ -137,6 +144,13 @@ function assertCliParity(rendered) {
         assert.match(checks, /AI-GUIDE\.md#morville-consumer-capability-brief/);
         assert.match(checks, /Avatarium manifest and physics sidecars/);
         assert.match(checks, /Cinemo deliveries/);
+        // Verify the IDE's producer-feedback addition separately from the historical CLI.
+        const [feedback] = content.match(/ Upstream feedback: [^\r\n]+/g) ?? [];
+        assert.ok(feedback && content.indexOf(feedback) < split);
+        assert.equal(createHash('sha256').update(feedback).digest('hex'),
+          'da3040b839411831efc051ea6243bd1f001083d1e3dc9c3223086c03c2c51045');
+        assert.match(checks,/evaluateOnly: true/);
+        content = content.slice(0,split).replace(feedback,'');
       }
       content = content.slice(0,split);
     } else if (file.path === 'vite.config.cjs') {

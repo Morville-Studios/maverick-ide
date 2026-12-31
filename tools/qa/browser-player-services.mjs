@@ -48,7 +48,7 @@ async function checkSaveReleases(evaluate){
     assert.equal(await evaluate("localStorage.getItem('game:save:1')"),first)
     await evaluate("localStorage.removeItem('game:save:3')")
   }
-  console.log('PASS 0.16.0 and 0.17.0 player records restored and saved separately on 0.18.0')
+  console.log('PASS 0.16.0 and 0.17.0 player records restored and saved separately on 0.19.0')
 }
 
 async function checkRevisions(evaluate,dist,metadata){
@@ -98,6 +98,83 @@ async function checkSessions(evaluate){
   console.log('PASS concurrent sessions rejected stale write and delete')
 }
 
+// A dev-only page uses the exact guide example. Leave the generated game's
+// synchronous menu, localStorage records and production build untouched.
+const sharedPage=`<!doctype html><main style="width:640px;height:360px"></main>
+<script type="module">
+import {mountGameShell} from '@morvillestudios/maverick'
+import {sharedCampaign} from '/src/game/SharedCampaign.ts'
+const state={stage:location.search==='?a'?98:1}
+window.confirm=()=>true
+const {session,saves}=await sharedCampaign('menu-test',()=>state.stage,stage=>{state.stage=stage})
+let shell
+window.addEventListener('pagehide',()=>{shell?.dispose();session.close()},{once:true})
+shell=mountGameShell(document.querySelector('main'),{saves,controls:{display:false,graphics:false,audio:false}})
+document.querySelector('[data-options]').click()
+const panel=document.querySelector('[aria-label="Save slot"]').closest('fieldset')
+window.qa={
+  state,panel,
+  press(label){
+    const button=[...panel.querySelectorAll('button')].find(b=>b.textContent===label)
+    if(!button||button.disabled||panel.disabled)throw Error('Cannot press '+label)
+    button.click()
+  },
+  async read(){
+    const result=await session.load('campaign')
+    if(!result.ok)throw Error(result.reason)
+    return result.value
+  }
+}
+</script>`
+
+async function checkSessionMenu(send,evaluate){
+  const url=await evaluate("new URL('/shared-menu.html?a',location.href).href")
+  await send('Page.navigate',{url})
+  async function ready(tab){
+    for(let i=0;i<150;i++){
+      if(await evaluate(tab+'.qa?.panel.disabled===false'))return
+      await wait(100)
+    }
+    throw Error('Shared save menu did not become ready in '+tab)
+  }
+  async function press(tab,label,expected){
+    await evaluate(tab+'.qa.press('+JSON.stringify(label)+')')
+    await ready(tab)
+    assert.match(await evaluate(tab+`.qa.panel.querySelector('[role="status"]').textContent`),expected)
+  }
+  await ready('window')
+  try{
+    const opened=await send('Runtime.evaluate',{userGesture:true,
+      expression:"!!(window.other=window.open('/shared-menu.html?b','_blank'))"})
+    assert.equal(opened.result.value,true)
+    await ready('other')
+    await press('window','Save',/Game saved/)
+    const first=await evaluate('qa.read()')
+    assert.deepEqual([first.revision,first.envelope.data.stage],[1,98])
+    await press('other','Save',/changed elsewhere/)
+    assert.equal(await evaluate('other.qa.state.stage'),1)
+    assert.deepEqual(await evaluate('other.qa.read()'),first)
+    // Reconcile before another write. A conflict disables replacement.
+    await press('other','Load',/Game loaded/)
+    assert.equal(await evaluate('other.qa.state.stage'),98)
+    await evaluate('qa.state.stage=99')
+    await press('window','Save',/Game saved/)
+    const latest=await evaluate('qa.read()')
+    assert.deepEqual([latest.revision,latest.envelope.data.stage],[2,99])
+    await press('other','Delete',/changed elsewhere/)
+    assert.deepEqual(await evaluate('qa.read()'),latest)
+    assert.equal(await evaluate('other.qa.state.stage'),98)
+    await evaluate('other.qa=undefined;other.location.reload()')
+    await ready('other')
+    await press('other','Load',/Game loaded/)
+    assert.equal(await evaluate('other.qa.state.stage'),99)
+    assert.deepEqual(await evaluate('other.qa.read()'),latest)
+    console.log('PASS two-tab session menu rejected stale save and delete, restored committed progress after reload')
+  }finally{
+    await evaluate('window.other?.close()')
+  }
+}
+
 fs.mkdirSync('.artifacts',{recursive:true})
 await installedFixture(path.resolve('.artifacts/player-services-'),async fixtures=>{
 for(const policy of ['manual','checkpoint','hardcore']){
@@ -106,7 +183,9 @@ for(const policy of ['manual','checkpoint','hardcore']){
   execFileSync(process.execPath,['tools/qa/scaffold.mjs',root,'--static-detail','true','--save-policy',policy,'--resolution','medium','--device-score','true','--delivery','true'])
   installRuntime(root)
   if(policy==='manual')fs.writeFileSync(path.join(root,'src/game/ConcurrentExample.ts'),
-    examples.find(e=>e.code.includes('openSaveSession')).code)
+    examples.find(e=>e.code.includes('function campaign(')).code)
+  if(policy==='manual')fs.writeFileSync(path.join(root,'src/game/SharedCampaign.ts'),
+    examples.find(e=>e.code.includes('createSessionSaveMenu')).code)
   npm(['test'],root)
   npm(['run','build'],root)
   const dist=path.join(root,'dist')
@@ -122,6 +201,7 @@ for(const policy of ['manual','checkpoint','hardcore']){
     console.log('PASS',policy,'game build and startup integrity')
     continue
   }
+  if(policy==='manual')fs.writeFileSync(path.join(root,'shared-menu.html'),sharedPage,{flag:'wx'})
   const {createServer,preview}=await import(pathToFileURL(path.join(root,'node_modules/vite/dist/node/index.js')))
   for(const production of [false,true]){
     const server=production ? await preview({root,configFile:false,preview:{host:'127.0.0.1',port:0}})
@@ -212,6 +292,7 @@ for(const policy of ['manual','checkpoint','hardcore']){
       })()`),true)
       await wait(500)
       if(policy==='manual')await checkSaveReleases(evaluate)
+      if(policy==='manual'&&!production)await checkSessionMenu(send,evaluate)
       assert.deepEqual(errors,[])
     } finally {
       await closeResources(browser,server)

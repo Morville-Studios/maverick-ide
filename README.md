@@ -2,7 +2,9 @@
 
 Use the Studios to inspect, edit, play, debug and export trusted Maverick games. This private application depends on the [Maverick engine](https://github.com/Morville-Studios/maverick). The engine and your games can build without this checkout.
 
-## Working with Maverick 1.2.1
+## Maverick IDE 0.19.0 development · Maverick 1.3.1
+
+See [current milestone and validation](docs/WORKSPACE-019.md) and [native desktop setup](tools/desktop-electron/README.md). The 0.18.0 source lock is unchanged.
 
 Use [Game benchmarks and performance audit](docs/GAME-ANALYSIS.md) in the Projects hub or the execute-scoped MCP tool `maverick_ide.analyze_game`. Use [Scenario replay](docs/SCENARIO-REPLAY-121.md) for debugging and [Room Studio](docs/ROOM-1.2.md) to inspect checkpoints, shared characters, facial tracks and preview budgets. Existing games use their installed package.
 
@@ -10,14 +12,14 @@ Use [Game benchmarks and performance audit](docs/GAME-ANALYSIS.md) in the Projec
 
 Use Node 22.12 or later. In the game directory install its dependencies and run `npm run check:project`. Select a managed project with a supported maverick.project.json and the project’s own tools/project.cjs. Back up existing work and use trusted local projects only. Project checks and builds execute project code.
 
-The IDE pins the published Maverick 1.2.1 package. In the IDE directory run
+The IDE pins the published Maverick 1.3.1 package. In the IDE directory run
 
 ```sh
 npm install
 npm start -- "D:/games/my-game"
 ```
 
-See the [1.2.1 migration and verification report](docs/MAVERICK-1.2.md) before upgrading a game. Opening a project never upgrades it.
+See the [1.3.1 rendering and compatibility review](docs/WORKSPACE-019.md#patch-131), [1.3.0 review](docs/XR-019.md) and [1.2.1 migration and verification report](docs/MAVERICK-1.2.md) before upgrading a game. Opening a project never upgrades it.
 
 The IDE binds to loopback and opens the scene editor. Use the same game folder in Open Project. Pass `--no-open` after the folder to print the local URL instead. The Studios keep their /tools/editor/ URLs on the IDE server. The game’s own dev server no longer hosts them. Run `npm start` without a folder to open the [project hub](docs/WORKSPACE-018.md). Inspect a trusted game or choose New project to create a game in an empty folder. Install its dependencies before opening it. For the same wizard in a terminal run `npm run create-maverick -- ../my-game --template platformer --profile balanced --input-preset all` in the IDE folder. Use `npm.cmd` in PowerShell to pass options through unchanged.
 
@@ -50,7 +52,7 @@ Select **3D Room** and **Enable VR entry on supported headsets**. The equivalent
 
 ## 0.18.0 source release
 
-See the [locked 0.18.0 source](docs/RELEASE-0.18.0.md) for installation, verification and rollback. The [revised roadmap](docs/ROADMAP.md#next-roadmap) assigns hosted CI, hardware qualification, shared XR, PICO 4 testing and desktop delivery to 0.19.0 and Steam in 0.20.0. External project management and production Cinemo integrations are parked. Existing games retain their engine pins.
+See the [locked 0.18.0 source](docs/RELEASE-0.18.0.md) for installation, verification and rollback. The [revised roadmap](docs/ROADMAP.md#next-roadmap) assigns hardware qualification, shared XR, PICO 4 testing and desktop delivery to 0.19.0 and Steam in 0.20.0. External project management and production Cinemo integrations are parked. Existing games retain their engine pins.
 
 ## 0.17.0 source release
 

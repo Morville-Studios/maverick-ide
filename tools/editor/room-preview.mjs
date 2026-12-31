@@ -1,5 +1,17 @@
 import {previewBudgets} from './room-budgets.mjs'
 
+// The renderer belongs to the open game. Older versions ignore evaluateOnly.
+export function poseSampler(view,frame,actor,version){
+  const patch=/^1\.3\.(\d+)$/.exec(version)
+  const evaluateOnly=patch && Number(patch[1])>=1
+  return next=>{
+    const scene={...frame,actors:frame.actors.map(value=>value===actor?next:value)}
+    const stats=evaluateOnly?view.render(scene,{evaluateOnly:true}):view.render(scene)
+    if(stats.status!=='ready')throw Error('Pose unavailable: '+stats.status)
+    return view.readPose(actor.id)
+  }
+}
+
 // Only the installed game package interprets measurements. Never turn example
 // thresholds into a hardware score or change the simulation for a preview.
 export function budgetInspector($){

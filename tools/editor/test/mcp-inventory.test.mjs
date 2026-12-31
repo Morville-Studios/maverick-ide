@@ -9,7 +9,7 @@ test('published tool and skill inventory matches every live schema and workflow'
 import {skillSession} from '../../skill-session.mjs'
 test('workflow evidence excludes discovery, old calls, failed assertions and ungranted tools',()=>{
   const receipts=[]
-  const session=skillSession('0.18.0',item=>receipts.push(item))
+  const session=skillSession('0.19.0',item=>receipts.push(item))
   const skill='maverick_ide.skill.scenario-replay'
   assert.throws(()=>session.start(skill,new Map()),/grant/)
   assert.deepEqual(receipts,[])

@@ -17,6 +17,23 @@ export async function campaign(gameId: string) {
 }`
   },
   {
+    title:'Bind the player menu to a shared save slot',
+    tip:'Use this instead of a synchronous menu for a new IndexedDB campaign on one origin. Pass saves to the game shell. Close the session on teardown. On conflict let the player choose Load. Keep old slots until an explicit migration.',
+    code:`import { createSessionSaveMenu, openSaveSession } from '@morvillestudios/maverick'
+
+export async function sharedCampaign(id: string, capture: () => number, restore: (stage: number) => void) {
+  const opened = await openSaveSession(id, 1, {
+    manual: ['campaign'],
+    validate: (v: unknown): v is { stage: number } => typeof v === 'object' && v !== null &&
+      'stage' in v && Number.isSafeInteger(v.stage)
+  })
+  if (!opened.ok) throw Error(opened.reason)
+  const session = opened.value
+  const saves = createSessionSaveMenu(session, () => ({stage: capture()}), data => restore(data.stage))
+  return { saves, session } // This menu is the only manual writer. Use Load to resume.
+}`
+  },
+  {
     title:'Schedule optional cosmetics',
     tip:'Call once per fixed update. Never skip simulation or scripted events. Reset after seeking.',
     code:`import { FixedCadence } from '@morvillestudios/maverick'

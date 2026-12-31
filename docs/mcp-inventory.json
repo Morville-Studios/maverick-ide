@@ -1,5 +1,5 @@
 {
-  "version": "0.18.0",
+  "version": "0.19.0",
   "introduced": "0.17.0",
   "owner": "Maverick IDE",
   "milestone": "A5",
@@ -59,7 +59,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "read",
         "maverick/status": "experimental"
       }
@@ -91,7 +91,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "read",
         "maverick/status": "experimental"
       }
@@ -164,7 +164,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "write",
         "maverick/status": "experimental"
       }
@@ -239,7 +239,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "write",
         "maverick/status": "experimental"
       }
@@ -293,7 +293,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "read",
         "maverick/status": "experimental"
       }
@@ -365,7 +365,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "read",
         "maverick/status": "experimental"
       }
@@ -536,7 +536,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "read",
         "maverick/status": "experimental"
       }
@@ -608,7 +608,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "write",
         "maverick/status": "experimental"
       }
@@ -688,7 +688,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "read",
         "maverick/status": "experimental"
       }
@@ -780,7 +780,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "read",
         "maverick/status": "experimental"
       }
@@ -851,7 +851,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "read",
         "maverick/status": "experimental"
       }
@@ -936,14 +936,14 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "read",
         "maverick/status": "experimental"
       }
     },
     {
       "name": "maverick_ide.import_character",
-      "description": "Preview one approved local device pack tier for a new or existing Room actor. Apply the reviewed proposal with apply_bundle.",
+      "description": "Preview one approved local manual or device pack tier for a new or existing Room actor. Apply the reviewed proposal with apply_bundle.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1049,7 +1049,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "execute",
         "maverick/status": "experimental"
       }
@@ -1140,7 +1140,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "write execute",
         "maverick/status": "experimental"
       }
@@ -1203,7 +1203,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "execute",
         "maverick/status": "experimental"
       }
@@ -1284,7 +1284,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "execute",
         "maverick/status": "experimental"
       }
@@ -1361,7 +1361,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "write",
         "maverick/status": "experimental"
       }
@@ -1456,7 +1456,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "execute",
         "maverick/status": "experimental"
       }
@@ -1529,7 +1529,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "execute",
         "maverick/status": "experimental"
       }
@@ -1584,7 +1584,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "execute",
         "maverick/status": "experimental"
       }
@@ -1651,7 +1651,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "execute",
         "maverick/status": "experimental"
       }
@@ -1704,7 +1704,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "execute",
         "maverick/status": "experimental"
       }
@@ -1807,7 +1807,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "execute",
         "maverick/status": "experimental"
       }
@@ -1872,7 +1872,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "execute",
         "maverick/status": "experimental"
       }
@@ -1972,14 +1972,14 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "write execute",
         "maverick/status": "experimental"
       }
     },
     {
       "name": "maverick_ide.package_game",
-      "description": "Package a checked production build with the installed game delivery CLI.",
+      "description": "Package a checked build. Bundled targets require the matching host, approved IDE runtime cache and game publisher.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1997,8 +1997,17 @@
               "web",
               "windows",
               "linux",
-              "mobile"
+              "mobile",
+              "linux-deb",
+              "windows-bundled",
+              "linux-bundled",
+              "macos-bundled"
             ]
+          },
+          "publisher": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
           },
           "approved": {
             "type": "boolean",
@@ -2082,7 +2091,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "write execute",
         "maverick/status": "experimental"
       }
@@ -2154,7 +2163,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "write execute",
         "maverick/status": "experimental"
       }
@@ -2324,7 +2333,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "read",
         "maverick/status": "experimental"
       }
@@ -2386,7 +2395,7 @@
       },
       "_meta": {
         "maverick/owner": "Maverick IDE",
-        "maverick/version": "0.18.0",
+        "maverick/version": "0.19.0",
         "maverick/access": "write",
         "maverick/status": "experimental"
       }

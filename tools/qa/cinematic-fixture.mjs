@@ -51,7 +51,7 @@ export async function cinematicFixture(base){
   }
   const artifact={schemaVersion:1,kind:'cinematic',ownerProduct:'Cinemo',artifactId:'opening',sourceProject:'synthetic',
     revision:'test-1',approval:{status:'approved',evidence:'fixture-only'},license:'Original synthetic QA sample',
-    createdAt:new Date().toISOString(),engine:'1.2.1',files:{video:entry('sample.webm',Buffer.from(data)),
+    createdAt:new Date().toISOString(),engine:'1.3.1',files:{video:entry('sample.webm',Buffer.from(data)),
       captions:entry('sample.vtt',Buffer.from('WEBVTT\n\n00:00.000 --> 00:01.000\nThe relay begins.\n'))}}
   const file=path.join(base,'sample.json')
   fs.writeFileSync(file,JSON.stringify(artifact),{flag:'wx'})

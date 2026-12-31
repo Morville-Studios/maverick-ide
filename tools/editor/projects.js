@@ -156,14 +156,23 @@ $('change').onsubmit=act(async()=>{
   $('status').textContent=(mode==='trash'?'Project moved. Inspect and rename this folder to recover it. ':'Finished. ')+result.root
   await refresh()
 })
+const delivery=$('delivery').elements
+delivery.target.onchange=()=>{
+  const target=delivery.target.value
+  const legacy=target==='windows'||target==='linux'
+  delivery.publisher.hidden=!legacy&&!target.includes('-')
+  $('steam').disabled=!legacy
+  if(!legacy){$('steam').checked=false;$('depot').hidden=true}
+}
+delivery.target.onchange()
 $('steam').onchange=()=>{$('depot').hidden=!$('steam').checked}
 $('delivery').onsubmit=act(async()=>{
-  const {target,output,app,depot,branch,packageId}=Object.fromEntries(new FormData($('delivery')))
+  const {target,output,publisher,app,depot,branch,packageId}=Object.fromEntries(new FormData($('delivery')))
   const steam=$('steam').checked?{app,depot,branch,packageId:packageId||undefined}:undefined
   if(!confirm('Run the trusted game build and package '+target+' locally?\n'+selected.root+'\n→ '+output))return
   $('files').hidden=true
   $('status').textContent='Checking and building…'
-  const result=await request('deliver',{...selected,ticket,target,destination:output,steam,trust:true})
+  const result=await request('deliver',{...selected,ticket,target,publisher:publisher.trim()||undefined,destination:output,steam,trust:true})
   const {creative,pendingRights,untrackedModels,missingModels}=result.summary
   $('status').textContent='Created '+result.name+' in '+output+'. '+result.requirements.join(', ')+
     '. Creative review · '+creative+'. Indexed assets awaiting distribution approval · '+pendingRights+

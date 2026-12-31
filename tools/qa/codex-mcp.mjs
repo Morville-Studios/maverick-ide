@@ -22,7 +22,10 @@ async function checkCodex(game,home,write){
   const env={CODEX_HOME:home,HOME:home,USERPROFILE:home,OPENAI_BASE_URL:'http://127.0.0.1:1/v1'}
   for(const key of ['SystemRoot','PATH','PATHEXT','TEMP','TMP','LOCALAPPDATA','APPDATA','ComSpec'])
     if(process.env[key])env[key]=process.env[key]
-  const child=spawn('codex',['app-server'],{cwd:home,env,windowsHide:true,detached:process.platform!=='win32',stdio:['pipe','pipe','ignore']})
+  // A Windows console host can retain its inherited working directory after
+  // app-server exits. Keep config and receipts in the disposable home only.
+  const cwd=fileURLToPath(new URL('.',import.meta.url))
+  const child=spawn('codex',['app-server'],{cwd,env,windowsHide:true,detached:process.platform!=='win32',stdio:['pipe','pipe','ignore']})
   const stopped=new Promise(resolve=>child.once('close',resolve))
   const pending=new Map()
   let serial=0
@@ -57,7 +60,7 @@ async function checkCodex(game,home,write){
     }catch{fail(Error('Invalid Codex app-server response'))}
   })
   try{
-    const init=await rpc('initialize',{clientInfo:{name:'maverick_qa',version:'0.18.0'},capabilities:{experimentalApi:true}})
+    const init=await rpc('initialize',{clientInfo:{name:'maverick_qa',version:'0.19.0'},capabilities:{experimentalApi:true}})
     send({method:'initialized'})
     const server='maverick_ide'
     const {thread}=await rpc('thread/start',{cwd:home,ephemeral:true,sandbox:'read-only'})
@@ -70,7 +73,7 @@ async function checkCodex(game,home,write){
     const call=(tool,params)=>rpc('mcpServer/tool/call',{server,threadId,tool:'maverick_ide.'+tool,arguments:params})
     const result=await call('capabilities',{})
     const {projectId,revision,engine}=result.structuredContent
-    assert.equal(engine,'1.2.1')
+    assert.equal(engine,'1.3.1')
     const inspected=await call('inspect_project',{projectId,revision,scene:'starter'})
     assert.equal(inspected.structuredContent.projectId,projectId)
     assert.ok((await call('inspect_project',{projectId:'outside',revision})).isError)

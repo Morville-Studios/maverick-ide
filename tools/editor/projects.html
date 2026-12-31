@@ -30,7 +30,7 @@ strong{overflow-wrap:anywhere}article div:first-child{flex:1 1 280px;min-width:0
 #analysis-result p{margin:10px 0;overflow-wrap:anywhere}
 </style></head>
 <body>
-<header><div><small>MAVERICK IDE · 0.18.0</small><h1>Projects</h1></div><a class="primary" href="./new-project.html">New project</a></header>
+<header><div><small>MAVERICK IDE · 0.19.0</small><h1>Projects</h1></div><a class="primary" href="./new-project.html">New project</a></header>
 <section id="current" hidden><h2>Open project</h2><output id="active"></output>
 <details><summary>Attach local MCP client</summary><small>Append these arguments to the local MCP launch command to bind it to this session. Closing the project revokes the grant. Keep the session ID private. For live Room playback, also grant --studio --execute --write and select Allow agent controls in a saved Room tab.</small><output id="lease"></output></details>
 <div class="row"><a id="editor" class="primary" target="_blank" rel="noopener">Go to editor ↗</a><button id="close">Close project</button></div>
@@ -79,13 +79,14 @@ strong{overflow-wrap:anywhere}article div:first-child{flex:1 1 280px;min-width:0
 <small id="explain"></small>
 <details><summary>Export a checked game build</summary>
 <form id="delivery">
-<select name="target" aria-label="Target"><option value="web">Web ZIP</option><option value="windows">Windows x64</option><option value="linux">Linux x64</option><option value="mobile">Mobile web</option><option disabled>macOS · unsupported</option></select>
+<select name="target" aria-label="Target"><option value="web">Web ZIP</option><option value="windows">Windows x64</option><option value="linux">Linux x64</option><option value="mobile">Mobile web</option><option value="windows-bundled">Windows x64 · bundled</option><option value="linux-bundled">Linux x64 · bundled</option><option value="linux-deb">Linux x64 · Debian package (experimental)</option><option value="macos-bundled">macOS · bundled (experimental)</option></select>
+<input name="publisher" maxlength="96" hidden placeholder="Publisher if absent in package.json" aria-label="Desktop publisher">
 <input name="output" required placeholder="Absolute output folder" aria-label="Delivery folder">
 <label><input type="checkbox" id="steam">Steam preview only</label>
 <div id="depot" hidden><input name="app" placeholder="Steam AppID"><input name="depot" placeholder="Depot ID"><input name="branch" placeholder="Review branch"><input name="packageId" placeholder="Package ID (optional)"></div>
 <button>Build locally</button>
 </form>
-<small>Desktop requires Go to build and a browser to play. Steam previews create local configuration only. Review the delivery receipt before distribution.</small>
+<small>Bundled targets require a matching build host, the IDE desktop tools and a publisher. They include a private runtime for offline play. A game requiring bundled delivery always uses it. Other desktop builds use Go and an installed browser. Steam previews create local configuration only. Review the delivery receipt before distribution.</small>
 </details>
 </section>
 <p role="status" id="status"></p>

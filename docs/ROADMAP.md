@@ -1,17 +1,17 @@
 # Maverick IDE roadmap — AI-first game creation workspace
 
-The source baseline is [Maverick IDE 0.18.0](RELEASE-0.18.0.md) with Maverick 1.2.1. IDE and engine versions advance independently. Reconcile the [IDE specification](SPEC-MAVERICK-IDE.md), [delivery gates](engineering/IDE-DELIVERY.md), [MCP/skills architecture](AI-MCP-SKILLS.md) and [competitive review](AI-GAME-WORKFLOW-COMPETITORS.md). Historical AC1–9 evidence retains its original scope.
+[0.19.0 development is active](WORKSPACE-019.md). The source baseline is [Maverick IDE 0.18.0](RELEASE-0.18.0.md) with Maverick 1.2.1. IDE and engine versions advance independently. Reconcile the [IDE specification](SPEC-MAVERICK-IDE.md), [delivery gates](engineering/IDE-DELIVERY.md), [MCP/skills architecture](AI-MCP-SKILLS.md) and [competitive review](AI-GAME-WORKFLOW-COMPETITORS.md). Historical AC1–9 evidence retains its original scope.
 
 ## Maverick 1.2.1 integration
 
-The [upgrade report](MAVERICK-1.2.md) covers the published 1.2.1 dependency and wizard, [replay and MCP](SCENARIO-REPLAY-121.md), [measured requirements and audits](GAME-ANALYSIS.md), [Room editing](ROOM-1.2.md), save conflicts and startup recovery. Existing projects retain their pins until an explicit migration to a separate folder. Continue collecting qualified gameplay measurements and worn headset evidence.
+The [upgrade report](MAVERICK-1.2.md) covers the published 1.2.1 dependency and wizard, [replay and MCP](SCENARIO-REPLAY-121.md), [measured requirements and audits](GAME-ANALYSIS.md), [Room editing](ROOM-1.2.md), save conflicts and startup recovery. Existing projects retain their pins until an explicit migration to a separate folder. See the [1.3.0 adoption review](XR-019.md) and [1.3.1 consumer report](WORKSPACE-019.md#patch-131).
 
 ## Next roadmap
 
 | Release | Scope |
 | --- | --- |
 | [0.18.0](#0180-stabilization) | Locked source release · stabilization, compatibility and audit corrections |
-| [0.19.0](#0190-cross-platform-desktop-delivery) | [Four carryovers](#0190-carryover), X1–X3 · Cross-platform desktop delivery and installers with [consumer validation](#consumer-validation) |
+| [0.19.0](#0190-cross-platform-desktop-delivery) | [Three carryovers](#0190-carryover), X1–X3 · Cross-platform desktop delivery and installers with [consumer validation](#consumer-validation) |
 | [0.20.0](#0200-steam-delivery-and-steamworks) | ST1–ST3 · Steam export, Steamworks and Steam Deck |
 | [Parked](#parked-integrations) | Project Manager Agent, Ultron, GitHub project synchronization and production Cinemo integration. No release assigned. |
 
@@ -19,7 +19,7 @@ The [upgrade report](MAVERICK-1.2.md) covers the published 1.2.1 dependency and 
 
 The owner locked the revised [0.18.0 source](RELEASE-0.18.0.md) on 30 December 2026. Preserve the 29 December ZIP and its separate verification record as historical evidence. The revised lock includes [test resource cleanup](STABILIZATION-018.md), [save migration and recovery](SAVE-VERIFICATION-018.md), the approved local microphone check, provisional desktop measurements and [audit fixes](audits/SDLC.md). Verify all 15 local workflows on a fresh extraction and use the checksum and verification record accompanying that ZIP.
 
-Four acceptance checks moved to [0.19.0](#0190-carryover). None is a pass for 0.18.0.
+[GitHub Actions run 52701468223](https://github.com/Morville-Studios/maverick-ide/actions/runs/52701468223) passed on 0.18.0 commit `42acf50`. This closes hosted CI for that revision. The [local graphics checks](audits/SDLC.md) remain a separate release gate. Three checks remain in [0.19.0](#0190-carryover).
 
 ## 0.18.0 source freeze
 
@@ -29,7 +29,7 @@ The [workspace guide](WORKSPACE-018.md) records the following outcomes from the 
 | --- | --- | --- |
 | A3 and R1 · Creative approval | Accepted for the reviewed desktop pilot | Owner reported the pilot works. Studio and standalone automation cover navigation, camera, recovery and restart. Revisit on a changed build. |
 | A3 · Distribution rights | Both reviewed character models confirmed | The owner confirmed first-party ownership of Avatarium output. Both exported character digests match. Preserve separate checks for other assets and uses. |
-| M11.6 · Physical headset testing | Public HTTPS deployment verified 29 December 2026, worn session open | [Signal Run](https://maverick.morvillestudios.com/signal-run/) passed desktop and simulated controller play on the public site. Follow the [headset checklist](WORKSPACE-018.md#room-vr-and-physical-testing) on a worn PICO 4. The owner’s Town headset test is separate evidence. |
+| M11.6 · Physical headset testing | Owner confirmed PICO 4 gameplay | The [hosted demo](https://maverick.morvillestudios.com/signal-run/) worked well on the owner’s headset. See [remaining qualification](ROOM-XR.md#release-gate-and-verification). |
 
 ## 0.17.0 source freeze
 
@@ -42,7 +42,7 @@ The [1.1 integration record](MAVERICK-1.1.md) preserves the historical baseline.
 | Milestone | Available now | Next acceptance gate |
 | --- | --- | --- |
 | M11.1 · Project compatibility | 1.2.1 pin, project inventory and independent builds. Upgrade review covers package, lockfile and generated tool differences. | Keep migration explicit. Verify each custom game against its retained project tools. |
-| M11.2 · Player services | Scene progress migrations through schema 3, checkpoint and hardcore policies, interrupted repair tests, concurrent save checks and flat Room snapshots | Validate each game's custom state against actual releases. Keep painted terrain gated until the engine supports it. |
+| M11.2 · Player services | Scene progress migrations through schema 3, checkpoint and hardcore policies, interrupted repair tests, concurrent save checks and flat Room snapshots | Validate each game's custom state against actual releases. Verify painted terrain and reservations with 1.3.1. Keep earlier readers gated. |
 | M11.3 · Character authoring | Checked portrait sidecars, texture binding and undo, per-view budgets, preparation and verified tier streaming | Compare close-ups and cold starts across recovery on production hardware. |
 | M11.4 · Static scenery | Cell selection, eligibility, geometry and draw comparisons, optional worker, batching, disposal and undo in the [Room fixture](../tools/qa/scenery-fixture.mjs) | Measure memory and draw costs against each production scene before changing assets. |
 | M11.5 · Interaction and cinematics | Grip, contact and camera inspection with the [moving door fixture](../tools/qa/interaction-fixture.mjs), actor playback and camera cuts | Check production handoffs against the real provider. Keep shot editing in Cinemo and pose authoring in Avatarium. |
@@ -129,14 +129,13 @@ Acceptance in A1/A6: prove an independent local project can plan, author, test a
 
 ## 0.19.0 carryover
 
-Deferred by owner decision on 30 December 2026. Preserve the [working pin and rollback paths](MAVERICK-1.2.md#consumer-review). Each row needs its own evidence. Desktop work can continue independently once authorized.
+Deferred by owner decision on 30 December 2026. Preserve the [working pin and rollback paths](MAVERICK-1.2.md#consumer-review). Each row needs its own evidence. The active [0.19 ledger](WORKSPACE-019.md) records current verification separately from the 0.18 freeze.
 
 | Item | Acceptance |
 | --- | --- |
-| Hosted CI | After the owner pushes or opens a PR, check the [portable workflow](../.github/workflows/ci.yml) for that exact revision. Record the run URL, commit and result. Separately record local `npm run verify:graphics` results for that revision, including delivery graphics startup, browser and hardware. Both gates are required. |
-| Performance qualification | Build on the [desktop measurements](PERFORMANCE-018.md). Capture matched simulation CPU and incremental memory for the target build. Collect sustained, representative gameplay evidence by hardware, profile and resolution. Check character close-ups, cold starts, graphics recovery, scenery memory and draw costs. Use [Maverick analysis](GAME-ANALYSIS.md) to distinguish provisional from qualified minimum and recommended requirements. |
-| Shared XR session upgrade | Confirm the four [XR exports](ROOM-XR.md) in a published package. Review the candidate, align IDE and managed template pins, retire redundant lifecycle code and verify standalone builds, sizes, desktop play, denial, stalls, overlays and repeated entry. Preserve existing project pins. Repeat headset checks on the upgraded build. |
-| M11.6 · Physical PICO 4 | Test [Signal Run](https://maverick.morvillestudios.com/signal-run/) on a worn headset using the [checklist](ROOM-XR.md#release-gate-and-verification). Record browser, firmware, graphics settings, both controllers, cue readability, comfort, overlay behavior and checkpoint recovery across exit and re-entry. |
+| Performance qualification | See [new CPU, heap and sustained measurements](PERFORMANCE-019.md) and the [original baseline](PERFORMANCE-018.md). Capture matched simulation CPU and incremental memory for the target build. Collect sustained, representative gameplay evidence by hardware, profile and resolution. Check character close-ups, cold starts, graphics recovery, scenery memory and draw costs. Use [Maverick analysis](GAME-ANALYSIS.md) to distinguish provisional from qualified minimum and recommended requirements. |
+| Shared XR session upgrade | New VR games use only the four [published XR exports](ROOM-XR.md) on 1.3.1. [Adopted](XR-019.md) for new games. Verified independent builds and playback, denial, stalls, overlays and repeated entry without a generated fallback loop. Preserve existing project pins. Repeat headset checks on the upgraded build. |
+| M11.6 · Physical PICO 4 | Owner confirmed gameplay on the public demo. Complete device and recovery evidence on the upgraded build using the [checklist](ROOM-XR.md#release-gate-and-verification). Record browser, firmware, graphics settings, both controllers, cue readability, comfort, overlay behavior and checkpoint recovery across exit and re-entry. |
 
 ## 0.19.0 cross-platform desktop delivery
 
@@ -177,7 +176,7 @@ Apply the [physical acceptance rules](../AGENTS.md#mandatory-physical-plausibili
 
 ### Cat Fighters - desktop delivery consumer (owner decision 2026-12-30)
 
-Use Cat Fighters 0.1.0 as a real independent consumer for managed project adoption, local MCP open/inspect/edit/check/playtest and X1-X3. The current game consumes published Maverick 1.2.1 but lacks maverick.project.json/tools/project.cjs. Safely qualify the supported migration on a disposable copy, preserve assets and the playable web build, and report missing managed capabilities rather than fork the game or IDE. CF-Desktop-01: its Go/Edge app launcher showed Microsoft account sync and closed; evaluate controlled bundled desktop runtime (Electron is a candidate, not yet selected) versus supported alternatives using the existing technology-research gate. Deliver a platform-specific standalone package from the verified web build; first-launch account-free on signed-in Windows, play, relaunch, save/update and quit without orphaned services; test Linux/macOS separately before claiming support. Engine stays web-first, no IDE/MCP runtime dependency. Steam is still separate 0.20 work; no publication or new dependency automatically approved.
+Use Cat Fighters 0.1.0 as a real independent consumer for managed project adoption, local MCP open/inspect/edit/check/playtest and X1-X3. The consumer now has a managed schema 4 project and uses published Maverick 1.2.1. Preserve the original pre-migration baseline. Safely qualify the supported migration on a disposable copy, preserve assets and the playable web build, and report missing managed capabilities rather than fork the game or IDE. CF-Desktop-01: its Go/Edge app launcher showed Microsoft account sync and closed; evaluate controlled bundled desktop runtime (the optional Electron prototype is now under verification) versus supported alternatives using the existing technology-research gate. Deliver a platform-specific standalone package from the verified web build; first-launch account-free on signed-in Windows, play, relaunch, save/update and quit without orphaned services; test Linux/macOS separately before claiming support. Engine stays web-first, no IDE/MCP runtime dependency. Steam is still separate 0.20 work; no publication or new dependency automatically approved.
 
 **CF-Desktop-01 • 2026-12-30 consumer reproduction • X1–X3 open.** In IDE 0.18.0 the live MCP package_game schema lists web, windows, linux and mobile. tools/mcp-registry.mjs calls deliver in tools/delivery.mjs, which delegates Windows to the pinned engine's maverick-deliver. Maverick 1.2.1 tools/desktop/launcher.go searches the machine for Chromium or Edge and invokes it in app mode. Cat Fighters 0.1.0 artifact SHA-256 edbd447e767fe45a31edf9a0cc62beadbf0aba47b3541446e40da790708d95e1 failed owner first launch with account sync and premature close. Its old probe, --serve and disposable-profile tests cannot qualify desktop. Retain the web target.
 
@@ -189,7 +188,7 @@ Owner approved the IDE-only Electron prototype. Production selection remains ope
 
 | Candidate | Verified basis | Decision considerations |
 |---|---|---|
-| Existing launcher | Installed engine 1.2.1 is npm latest. Both its tools/desktop/launcher.go and the separate 1.3.0 development source search for an installed Windows browser. | Fails the owner requirement. Keep the checked web inventory and licenses. Never fall back to this launcher for a controlled target. |
+| Existing launcher | The prototype evaluated 1.2.1, then npm latest. Both its tools/desktop/launcher.go and the separate 1.3.0 development source search for an installed Windows browser. | Fails the owner requirement. Keep the checked web inventory and licenses. Never fall back to this launcher for a controlled target. |
 | IDE-only [Electron 45.8.3](https://github.com/electron/electron/releases/tag/v45.8.3) and [@electron/packager 20.3.1](https://github.com/electron/packager/releases/tag/v20.3.1) | npm latest checks, MIT and BSD-2-Clause respectively, both require Node >=22.12.0. This machine uses 22.12.0. Electron 46 is still beta per npm. Neither candidate is installed in the IDE lock. | First prototype candidate. A separate pinned tool environment could package local content with a private profile and a known Chromium version. Account for Chromium notices, runtime size and regular security rebuilds. Keep optional export tooling out of games and preserve current IDE Node compatibility. Review [breaking changes](https://www.electronjs.org/docs/latest/breaking-changes) and [the three-major support policy](https://www.electronjs.org/docs/latest/tutorial/electron-timelines) at each build. |
 | [Electron Forge 8.1.2](https://github.com/electron/forge/releases/tag/v8.1.2) | @electron-forge/cli is MIT and requires Node >=22.13.0 per npm. | Candidate for later installer work. Adds a toolchain upgrade on this host without changing the renderer choice. |
 | [Tauri v2 fixedRuntime](https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/distribute/windows-installer.mdx) | @tauri-apps/cli 2.13.1 per npm, MIT or Apache-2.0. No Rust toolchain on PATH. Microsoft's [Fixed Version distribution](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution) bundles a separate runtime over 250 MB with app-managed updates. | A Windows-specific alternative requiring an exact redistributable version, license review, extra toolchain and validation on systems without Evergreen. [Issue 13817](https://github.com/tauri-apps/tauri/issues/13817) motivates that test. Native webview engines differ on other platforms. No Fixed Version build has been selected or tested. |

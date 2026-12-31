@@ -127,7 +127,7 @@ export function workspace({openGame,settings=path.join(os.homedir(),'.maverick-i
     if(active)await active.server.close()
     active=null
   }
-  async function run({action,root,previous,options,revision,trust,session,ticket,destination,name,confirmation,target,steam},signal){
+  async function run({action,root,previous,options,revision,trust,session,ticket,destination,name,confirmation,target,steam,publisher},signal){
     if(busy)throw Error('A workspace operation is in progress.')
     busy=true
     try{
@@ -186,7 +186,7 @@ export function workspace({openGame,settings=path.join(os.homedir(),'.maverick-i
           snapshot(root).revision!==grant.revision)throw Error('Close the project, review changes and approve the build first.')
         grant=null
         const tools=createRequire(import.meta.url)(path.join(root,'tools/project.cjs'))
-        return deliver(root,{projectId:project.id,revision:tools.revision(root),target,steam,approved:true},destination)
+        return deliver(root,{projectId:project.id,revision:tools.revision(root),target,steam,publisher,approved:true},destination)
       }
       if(['migrate','saveAs','backup','restore','rename','trash'].includes(action)){
         const checked=grant

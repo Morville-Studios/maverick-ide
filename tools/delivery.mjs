@@ -1,4 +1,6 @@
-import {bundleWindows} from './desktop-electron/build.mjs'
+import {desktopPlan,deliveryTargets} from './desktop-electron/targets.mjs'
+import {debianPackage} from './desktop-electron/debian.mjs'
+import {bundleDesktop} from './desktop-electron/build.mjs'
 import {creation} from './creation.cjs'
 import {checkedWebBuild} from './editor/web-build.mjs'
 import path from 'node:path'
@@ -16,13 +18,19 @@ const inside=(base,file)=>{
   const p=path.relative(base,file)
   return !path.isAbsolute(p)&&p!=='..'&&!p.startsWith('..'+path.sep)
 }
-function inventory(root){
+export function inventory(root,allowFrameworkLinks=false){
   if(!fs.lstatSync(root).isDirectory())throw Error('Expected a local delivery directory.')
   const files=[]
   function walk(dir){
     for(const name of fs.readdirSync(dir).sort()){
       const file=path.join(dir,name),info=fs.lstatSync(file)
       if(info.isDirectory()){walk(file);continue}
+      if(allowFrameworkLinks&&info.isSymbolicLink()){
+        const link=fs.readlinkSync(file)
+        if(path.isAbsolute(link)||!inside(root,fs.realpathSync(file)))throw Error('Unexpected framework link.')
+        files.push({path:path.relative(root,file).replaceAll('\\','/'),link,sha256:sha256(link)})
+        continue
+      }
       if(!info.isFile())throw Error('Unexpected link in delivery.')
       files.push({path:path.relative(root,file).replaceAll('\\','/'),bytes:info.size,sha256:sha256(fs.readFileSync(file))})
     }
@@ -64,7 +72,7 @@ export function reviewExport(review,web){
 }
 export function deliver(root,input,output){
   const {projectId,revision,target}=input
-  if(input.approved!==true||!['web','windows','linux','mobile'].includes(target))throw Error('Choose a supported release target and approve the local build.')
+  if(input.approved!==true||!deliveryTargets.includes(target))throw Error('Choose a supported release target and approve the local build.')
   if(!path.isAbsolute(output)||path.relative(output,fs.realpathSync(output))||inside(root,output)||
      inside(output,root)||!fs.statSync(output).isDirectory())throw Error('Select a separate existing output directory.')
   if(!/^[a-z][a-z0-9_-]{0,47}$/.test(projectId))throw Error('Use a portable game ID.')
@@ -78,10 +86,8 @@ export function deliver(root,input,output){
   const {dir,manifest}=projectEngine(root)
   const pin=game.devDependencies?.[manifest.name]??game.dependencies?.[manifest.name]
   if(pin!==manifest.version||!inside(root,dir))throw Error('Install the project’s exact engine pin before delivery.')
-  const requested=game.maverick?.desktopRuntime
-  const bundled=target==='windows'&&requested==='bundled'
-  if(requested&&['windows','linux'].includes(target)&&(!bundled||steam))
-    throw Error('This project requires a supported bundled runtime. No browser or Steam fallback.')
+  const plan=desktopPlan(target,game,steam,process.platform,process.arch,input.publisher)
+  const bundled=!!plan
   const cli=manifest.bin?.['maverick-deliver']
   if(target!=='web'&&!bundled&&(!cli||!inside(dir,fs.realpathSync(path.resolve(dir,cli)))))throw Error('No local delivery CLI. Review the engine migration.')
   const review=creation(root,{mode:'ask'})
@@ -96,14 +102,18 @@ export function deliver(root,input,output){
   const {indexedAssets,untrackedModels,missingModels,summary}=reviewExport(review,web)
   const buildId=sha256(JSON.stringify(web))
   const name=projectId+'-'+target+'-'+buildId.slice(0,12)+(steam?'-steam-'+steam.depot:'')
-  const destination=path.join(output,name)
+  const final=path.join(output,name)
+  if(fs.existsSync(final))throw Error('Choose a fresh delivery directory.')
+  const stage=fs.mkdtempSync(path.join(output,'.maverick-export-'))
+  try{
+  const destination=path.join(stage,name)
   const put=(file,bytes)=>fs.writeFileSync(path.join(destination,file),bytes,{flag:'wx'})
   let runtime
   if(target==='web'){
     fs.mkdirSync(destination)
     put(projectId+'.zip',archive)
   }else if(bundled){
-    runtime=bundleWindows({projectId,version:game.version,title:game.maverick.title??projectId,author:game.maverick.publisher??game.author,snapshot,web,destination})
+    runtime=bundleDesktop({plan,projectId,version:game.version,title:plan.title??projectId,author:plan.author,snapshot,web,destination})
     snapshot.clear()
   }else{
     execFileSync(process.execPath,[path.resolve(dir,cli),projectId,dist,destination,target,...(steam?[steam.app,steam.depot]:[])],
@@ -116,8 +126,8 @@ export function deliver(root,input,output){
     return [pkg.name+' '+pkg.version,fs.readFileSync(path.join(folder,'LICENSE'),'utf8')].join('\n')
   })
   put('THIRD-PARTY.txt',notices.join('\n\n'))
-  const desktop=['windows','linux'].includes(target)
-  const executable=desktop?'content/'+projectId+(target==='windows'?'.exe':''):null
+  const desktop=bundled||['windows','linux'].includes(target)
+  const executable=bundled?'content/'+runtime.executable:desktop?'content/'+projectId+(target==='windows'?'.exe':''):null
   if(desktop)put('content/THIRD-PARTY.txt',notices.join('\n\n'))
   if(steam){
     const script=fs.readFileSync(path.join(destination,'preview.vdf'),'utf8')
@@ -142,13 +152,21 @@ export function deliver(root,input,output){
     }
     put('steam-review.json',JSON.stringify(checklist,null,2)+'\n')
   }
+  if(plan?.os==='windows')put('install.ps1',fs.readFileSync(new URL('./desktop-electron/install.ps1',import.meta.url)))
+  const installer=plan?.debian?debianPackage(destination,projectId,game.version):plan?.os==='windows'?'install.ps1':null
   const receipt={target,projectId,version:game.version,revision,engine:manifest.version,ide:json(path.join(ide,'package.json')).version,
-    buildId,web,reviewedContent:review.project.content,indexedAssets,untrackedModels,missingModels,files:inventory(destination),steam,
-    executable,...(bundled?{runtime}:{}),updates:bundled?'Manual replacement. Keep the project ID and game data directory stable.':'Manual replacement. Retain the prior build, project ID, browser profile and storage origin.',
+    buildId,webZipSha256:sha256(archive),web,reviewedContent:review.project.content,indexedAssets,untrackedModels,missingModels,files:inventory(destination,plan?.os==='macos'),steam,
+    executable,...(bundled?{runtime,installer,
+      rollback:'Quit first. Keep the old folder and a backup of the game profile. Restore both for rollback.',
+      uninstall:'Remove only the chosen game folder after quitting. Player data is separate.'}:{}),updates:bundled?'Install side by side. Keep the project ID and game data directory stable.':'Manual replacement. Retain the prior build, project ID, browser profile and storage origin.',
     distribution:'Local verification only. Inspect all assets, permissions and licenses before distribution.',
-    requirements:bundled?['Windows x64','WebGL2 graphics']:desktop?['x64','installed compatible browser','loopback networking']:['compatible browser'],
+    requirements:bundled?[plan.label+' '+plan.arch,'WebGL2 graphics']:desktop?['x64','installed compatible browser','loopback networking']:['compatible browser'],
     verification:{...summary,nativeProbe:!bundled&&desktop&&process.arch==='x64'&&(process.platform==='win32'?'windows':process.platform)===target,
       installation:'pending',assetRights:'owner review required',storeApproval:'not submitted'}}
   put('delivery.json',JSON.stringify(receipt,null,2)+'\n')
+  if(project.revision(root)!==revision)throw Error('Project changed during packaging. Review and retry.')
+  if(fs.existsSync(final))throw Error('Delivery destination already exists.')
+  fs.renameSync(destination,final)
   return {name,target,buildId,files:receipt.files.length,summary:receipt.verification,requirements:receipt.requirements}
+  }finally{fs.rmSync(stage,{recursive:true,force:true})}
 }

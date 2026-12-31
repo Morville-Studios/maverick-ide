@@ -16,6 +16,18 @@ import {inspectRoute} from '../editor/room-navigation.mjs'
 assert.ok(!process.env.MAVERICK_ARCHIVE,'Use the published npm package for this check')
 fs.mkdirSync('.artifacts',{recursive:true})
 
+// Measured published 1.3.0 builds. Starters resolve their own tooling.
+// Compare largest, all JS (including lazy chunks), and sum of per-file gzip.
+const baseline130={
+  room:{starter:[385648,1741091,526161]},
+  blank:{starter:[308839,887611,247777],title:[308839,888464,248004]},
+  starter:{starter:[308839,888466,248146],title:[308839,889319,248364]},
+  platformer:{starter:[308839,888899,248274],title:[308839,889752,248460]},
+  'top-down':{starter:[308839,888955,248291],title:[308839,889808,248485]},
+  isometric:{starter:[309087,910071,254689],title:[309087,910924,254892]},
+  'visual-game':{starter:[308839,961769,266633],title:[308839,961767,266635]}
+}
+
 // Maverick 1.0 / Vite 8.4.6 baseline, including lazy files. Each pair is raw and
 // individually gzipped JS in bytes for the matching startup scene.
 const budgets={
@@ -53,6 +65,9 @@ async function checkGame(template,startup,dir){
   console.log('Standalone project',template,startup,root)
   execFileSync(process.execPath,['tools/qa/scaffold.mjs',root,'--template',template,'--startup-scene',startup,'--profile','quality'])
   installRuntime(root)
+  const {packages}=JSON.parse(fs.readFileSync(path.join(root,'package-lock.json')))
+  console.log('Standalone dependencies',...['@morvillestudios/maverick','three','vite','rolldown']
+    .map(name=>name+'@'+packages['node_modules/'+name].version))
   assert.ok(!fs.existsSync(path.join(root,'tools/editor')))
   if(template==='room')checkExamples(root)
   else npm(['test'],root)
@@ -66,6 +81,10 @@ async function checkGame(template,startup,dir){
   const total=chunks.reduce((sum,chunk)=>sum+chunk.bytes,0)
   const gzip=chunks.reduce((sum,{name})=>sum+gzipSync(fs.readFileSync(path.join(assets,name))).length,0)
   console.log('Largest JS',chunks[0].name,chunks[0].bytes,'bytes, total',total,'gzip',gzip)
+  const [largest,rawLimit,gzipLimit]=baseline130[template][startup]
+  assert.ok(chunks[0].bytes<=largest,'Largest JS exceeds '+largest)
+  assert.ok(total<=rawLimit,'All JS exceeds '+rawLimit)
+  assert.ok(gzip<=gzipLimit,'Compressed JS exceeds '+gzipLimit)
   const [previousRaw,previousGzip]=budgets[template][startup]
   // The 1.1 engine adds player services and a larger lazy GPU graph.
   const maxRaw=previousRaw+(template==='room'?120000:30000)
