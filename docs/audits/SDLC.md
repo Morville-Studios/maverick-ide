@@ -1,5 +1,30 @@
 # Maverick IDE engineering audit
 
+## 2026-12-31 · 0.19.0 source lock
+
+Windows x64, Node 22.12.0, npm 10.9.0, Go 1.26.4. Reviewed tracked changes and non-ignored additions over 2d3ae82, including consumer tools and release records. No staged changes. The [lock checklist](../WORKSPACE-019.md#lock-checklist) and adjacent verification.json identify the final archive and checks. Updated obsolete development routing to point to one [qualification list](../ROADMAP.md#0200-qualification). Retain previous evidence and acceptance criteria.
+
+- IDE-019-07 · medium, confirmed, verified in 12 wizard tests. Reopened during source lock when the generated repository-first and exclusive ownership paragraphs caused three historical CLI hash mismatches. The parity test now checks the exact owner paragraphs against the root AGENTS.md before comparing the rest against the original CLI hashes. Both generated rules and every historical hash remain unchanged. The initial archive failed and is excluded from distribution.
+- IDE-019-03 through 06 and consumer records below retain their original scopes. No new high-severity finding in this review. Root npm audit found zero. The standalone optional desktop lock still reports four moderate entries, tracked once as IDE-019-06 for 0.20.0. Do not ship an unqualified binary.
+- Fresh npm ci installed Husky in an isolated Git copy. The real pre-commit hook passed, then separately refused syntax, type and unit faults. No commits made. Hosted ci.yml uses a locked install, npm audit and verify:ci. The five mixed checks stop before browser work in portable mode. verify:graphics repeats those checks with local rendering plus Room, workspace and Studio tests. Private game probes stay outside hosted CI.
+- Review scores for source scope out of two are reuse 2, maintenance 1 (optional packager findings), reading cost 2 and verification 2 only with a matching passing release receipt. Hardware and partner evidence stays separate. No dependency changes.
+
+## 2026-12-31 · downstream consumer review
+
+Scope limited to Cat Fighters authoring and local diagnostics, ANIKRA interoperability, portable test coverage and release hygiene. Inspected 1.2.1 and 1.3.1 installed contracts, approved manifest tiers, existing Room checks, skills, scenario and browser runners, and the consumer's own replay. No new dependency, solver, rig correction, renderer or fighting rules. No change to project schemas. Read [consumer receipts](../OPEN-ISSUES.md) for exact reproductions, priorities and rollback.
+
+| Finding | Evidence, decision and verification |
+| --- | --- |
+| CF-IDE-03 and 04 · high, confirmed, verified | IDE registry and cast review. Replaced the inappropriate new-ID check on replacement with saved identity lookup. Removed both Studio inventory filters and the cast filter. Checked inventory deltas in preview and inverse. Verified actor identity, eight models, stale rejection, shared reference, nested undo and exported play. Retaining unselected models can cost storage. Only a separate reviewed game-aware inventory change should prune them. |
+| CF-IDE-05 · medium, confirmed, verified synthetic | IDE playtest. Bounded standard input state with neutral disconnect and fixed frame cap. Same grants, isolated checked files and screenshot pipeline. Existing deterministic scenario tests remain authoritative for simulation. Native hardware events remain outside scope. |
+| CF-IDE-06 · medium, confirmed, verified | IDE paused inspector and Room review. Use engine world vertices once on request. Accept consumer minima only with a current Room and retained digest. No claim to verify an external pose independently. Game and asset producers retain correction ownership. |
+| IDE-019-07 · medium, confirmed, verified | Existing generated GPU guidance diverged from three historical scaffold comparisons. Test the new text independently, like the prior feedback paragraph, before comparing every remaining byte to the unchanged CLI reference. All three pass. |
+| SC-MAV-PRISM-01 and shared UI · medium, measured, open | [ANIKRA](../ANIKRA.md) records the native circular clip limitation, layer upload counts, public alternatives, unsupported cases, ownership and adoption gates. Link the guidance from the IDE and keep hardware probes local. |
+
+The local Room browser suite passed. One concurrent MCP run timed out after the shared Studio control assertions. Cause unconfirmed. The isolated rerun verified hub revocation, all 29 tools and three skill receipts with Codex and Claude discovery. No test-owned processes or temporary projects remained. IDE QA retains the private ignored cf019 logs and ani-receipt captures for this review until the next consumer retest.
+
+Local review on 42acf50 plus working changes. All 161 unit tests passed. The installed Husky hook passed on a fresh locked copy and rejected isolated syntax, type and unit faults. Hosted CI still calls the portable suite. The new private probes are opt-in only. Root npm audit returned zero findings. IDE-019-06 remains open with four moderate optional packaging findings. No forced updates. Review scores out of two for this scope are ownership 2, maintenance 1 (private fixture dependencies), reading cost 2 (one receipt per consumer), verification 1 (physical hardware and full ANIKRA visual acceptance outstanding).
+
 ## 2026-12-31 · 0.19.0 starter delivery review
 
 Scoped to generated games, engine reuse, release checks, temporary resources and both npm lockfiles. Reviewed the installed package and [XR handoff](../XR-019.md), generated imports, shader substitutions, lazy loading and workflow call chains. No changes to existing games or partner repositories. Findings in priority order, all owned by IDE.

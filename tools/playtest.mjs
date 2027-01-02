@@ -10,10 +10,52 @@ const types={html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'te
   jpeg:'image/jpeg',webp:'image/webp',svg:'image/svg+xml',wav:'audio/wav',mp3:'audio/mpeg',
   ogg:'audio/ogg',glb:'model/gltf-binary',gltf:'model/gltf+json',woff2:'font/woff2',ttf:'font/ttf'}
 
+// The MCP schema checks individual fields. Reject ambiguous or expensive
+// combinations before a build and before opening a browser.
+export function validatePad(keys,pad){
+  if(pad===undefined)return
+  if(keys.length||!Array.isArray(pad)||!pad.length||pad.length>64)throw Error('Use keys=[] with 1–64 pad samples.')
+  let total=0
+  for(const {frames,buttons,axes=[0,0,0,0],connected=true} of pad){
+    if(!Number.isInteger(frames)||frames<1||frames>60||(total+=frames)>360)throw Error('Pad trace exceeds the frame budget.')
+    if(!Array.isArray(buttons)||buttons.length>17||new Set(buttons).size!==buttons.length||
+      buttons.some(b=>!Number.isInteger(b)||b<0||b>16)||
+      !Array.isArray(axes)||axes.length!==4||axes.some(a=>!Number.isFinite(a)||Math.abs(a)>1)||
+      typeof connected!=='boolean'||(!connected&&(buttons.length||axes.some(Boolean))))
+      throw Error('Invalid standard pad state. Disconnect with neutral controls.')
+  }
+}
+
+// This function runs in the isolated page. Only replace device polling.
+// The game's InputManager still owns bindings, edges and fixed tick timing.
+export async function tracePad(samples){
+  let device=null,reads=0
+  Object.defineProperty(navigator,'getGamepads',{value:()=>{
+    reads++
+    return [device,null,null,null]
+  }})
+  const frame=()=>new Promise(requestAnimationFrame)
+  await frame()
+  for(const {frames,buttons,axes=[0,0,0,0],connected=true} of samples){
+    device=connected?{id:'Synthetic standard gamepad',index:0,mapping:'standard',connected,
+      timestamp:performance.now(),axes,buttons:Array.from({length:17},(_,i)=>{
+        const pressed=buttons.includes(i)
+        return {pressed,touched:pressed,value:Number(pressed)}
+      })}:null
+    for(let i=0;i<frames;i++)await frame()
+  }
+  if(device){
+    device.axes=[0,0,0,0]
+    device.buttons=device.buttons.map(()=>({pressed:false,touched:false,value:0}))
+  }
+  return reads
+}
+
 // Serve only the exact bytes checked for the archive. No caller-controlled URLs,
 // script expressions, browser profiles or paths cross the tool boundary.
-export async function playtestBuild(snapshot,keys,signal){
+export async function playtestBuild(snapshot,keys,signal,pad){
   signal.throwIfAborted()
+  validatePad(keys,pad)
   const browser=await browserSession(editorBrowser,false,{signal})
   const {send,evaluate,errors}=playerSession(browser)
   let missing=0,blocked=0
@@ -39,6 +81,7 @@ export async function playtestBuild(snapshot,keys,signal){
       if(msg.method==='Fetch.requestPaused')respond(msg.params).catch(()=>errors.push('Request failed'))
     })
     await send('Runtime.enable')
+    if(pad)await send('Emulation.setFocusEmulationEnabled',{enabled:true})
     await send('Emulation.setDeviceMetricsOverride',{width:960,height:540,deviceScaleFactor:1,mobile:false})
     await send('Fetch.enable',{patterns:[{urlPattern:'*'}]})
     await send('Page.navigate',{url:origin+'/'})
@@ -64,10 +107,15 @@ export async function playtestBuild(snapshot,keys,signal){
       await wait(200,undefined,{signal})
       await send('Input.dispatchKeyEvent',{type:'keyUp',key,code})
     }
+    const diagnostics={keys}
+    if(pad){
+      const reads=await evaluate('('+tracePad.toString()+')('+JSON.stringify(pad)+')')
+      diagnostics.pad={source:'synthetic-standard',frames:pad.reduce((n,s)=>n+s.frames,0),steps:pad.length,reads}
+    }
     await wait(300,undefined,{signal})
     if(!await evaluate(visible))throw Error('Game left the capture viewport.')
     const capture=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})
-    return {image:Buffer.from(capture.data,'base64'),diagnostics:{exceptions:errors.length,missing,blocked,keys}}
+    return {image:Buffer.from(capture.data,'base64'),diagnostics:{exceptions:errors.length,missing,blocked,...diagnostics}}
   }finally{
     await browser.close()
   }

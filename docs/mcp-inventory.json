@@ -943,7 +943,7 @@
     },
     {
       "name": "maverick_ide.import_character",
-      "description": "Preview one approved local manual or device pack tier for a new or existing Room actor. Apply the reviewed proposal with apply_bundle.",
+      "description": "Preview one approved tier. Use a lowercase letter-led slug for a new actor or an exact saved ID for replacement. Review change.inventory before apply_bundle.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -990,8 +990,7 @@
           "actor": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 160,
-            "pattern": "^[a-z][a-z0-9-]*$"
+            "maxLength": 160
           },
           "replace": {
             "type": "boolean"
@@ -1147,7 +1146,7 @@
     },
     {
       "name": "maverick_ide.inspect_room",
-      "description": "Check the saved 3D Room and read actor, node and asset identities.",
+      "description": "Check saved Room identities. Optionally report signed clearance in mm from a consumer-supplied world mesh minimum. The consumer owns the pose and tier mapping.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1159,6 +1158,59 @@
           "revision": {
             "type": "string",
             "pattern": "^[a-f0-9]{64}$"
+          },
+          "sample": {
+            "type": "object",
+            "properties": {
+              "roomRevision": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "actor": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "tier": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "mesh": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "tick": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              "space": {
+                "const": "world-y-up-metres",
+                "type": "string"
+              },
+              "floor": {
+                "type": "number",
+                "minimum": -100000,
+                "maximum": 100000
+              },
+              "minY": {
+                "type": "number",
+                "minimum": -100000,
+                "maximum": 100000
+              }
+            },
+            "required": [
+              "roomRevision",
+              "actor",
+              "tier",
+              "mesh",
+              "tick",
+              "space",
+              "floor",
+              "minY"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -1879,7 +1931,7 @@
     },
     {
       "name": "maverick_ide.playtest",
-      "description": "Play a checked production build in fresh Chromium. Capture one local viewport PNG and return diagnostic counts.",
+      "description": "Play a checked production build in fresh Chromium. Supply keys or keys=[] and a synthetic standard pad trace (up to 360 display frames). Capture one local PNG and diagnostics.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1908,6 +1960,49 @@
                 "Enter",
                 "Space"
               ]
+            }
+          },
+          "pad": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": {
+              "type": "object",
+              "properties": {
+                "frames": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 60
+                },
+                "buttons": {
+                  "type": "array",
+                  "maxItems": 17,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 16
+                  }
+                },
+                "axes": {
+                  "type": "array",
+                  "minItems": 4,
+                  "maxItems": 4,
+                  "items": {
+                    "type": "number",
+                    "minimum": -1,
+                    "maximum": 1
+                  }
+                },
+                "connected": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "frames",
+                "buttons"
+              ],
+              "additionalProperties": false
             }
           },
           "idempotencyKey": {
@@ -2425,7 +2520,7 @@
         "maverick_ide.inspect_project",
         "maverick_ide.playtest"
       ],
-      "sha256": "76e6777da793674fff6510d74ed62146be242728fdad1fbc518c36df2d5f4726"
+      "sha256": "0ea243a8bf9a3aeafd1ed5f7b37627c375aedda98501436fa5d0b28398da8e3e"
     },
     {
       "name": "maverick_ide.skill.scenario-replay",

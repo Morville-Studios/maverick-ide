@@ -1,8 +1,23 @@
 # Maverick IDE open issues
 
+## Consumer verification · 31 December 2026
+
+Maverick IDE 0.19.0, installed and published Maverick 1.3.1. Cat Fighters 0.1.0 kept 1.2.1 throughout. The historical steps below describe the pre-fix results. All writes and browser probes used disposable copies. [MCP usage and limits](AI-MCP-SKILLS.md#room-and-controller-checks) · [ANIKRA TCG assessment](ANIKRA.md).
+
+**CF-IDE-03 and CF-IDE-04.** Run `node tools/qa/cat-cast.mjs ../catfighters`. Reproduced LuNYX's schema rejection and Celia's seven-model proposal through the official stdio client. The registry now distinguishes new slugs from saved identities. Room Studio and castGrant preserve the inventory even when an actor no longer selects a tier. Room review includes added and removed IDs in both directions. No automatic pruning or model deletion.
+
+- LuNYX Crowd preview SHA-256 `510a75e29ee30c301a1172162833f03a7fb54753bfc8992b2150be5a21614023`. Celia Crowd preview `74dee38559200dae0bf9a994d30c0ca213bbcc7a562a7520c511022210a0f72e`. Both applied exactly with eight retained assets, unchanged actor identities and unchanged managed project revision. Inverse, redo and nested undo restored original Room bytes. Unknown actors, duplicate creation, stale revisions and stale proposals failed. A temporary guest kept Celia's shared gameplay model during replacement.
+- Restored the game's required gameplay defaults before MCP export. Verified all eight model digests in the built game and a 59,387,386-byte ZIP. Independent Edge 159 playback reached KO and rematch with 15 local requests, zero external requests, zero errors and no QA hooks. The game's default-tier policy remains in Cat Fighters. No approval for permanent game edits is implied.
+
+**CF-IDE-05.** Run `node tools/qa/cat-pad.mjs ../catfighters`. Previously MCP rejected the pad field. The production trace now reported 23 steps, 74 display frames and 261 polls with no missing requests, blocks or exceptions. The separate production UI observation froze at tick 28, held right and tapped X, stayed at 29 across eight LS frames, reached 30 after release and re-press, and paused on disconnect. Button 17 was rejected. Tick origin and poll counts are observations, not invariants. The isolated browser simulates standard pad polling on index zero. It cannot qualify physical controllers, connection events or vendor mappings. Existing scenario inputFrame and captureInputFrame remain the fixed-tick path.
+
+**CF-IDE-06.** Run `npm run qa:cat-clearance -- ../catfighters`. Before the change inspect_room had no sample input. The unchanged consumer replay used readPose and readGeometry on the composed gameplay pose. The minimum across sole and footwear meshes at ticks 15 and 213 was −8.510 and −7.508 mm relative to world Y zero. MCP reported both within 1 mm and returned zero at the sampled height. Wrong space, unknown actor, unknown tier and stale Room were rejected. Room Studio separately used readGeometry on a selected paused mesh in the 1.3.1 browser fixture. The portable fixture checks planted, penetrating, positive, mismatched and nonfinite values. No scan runs during ordinary Play. Measurements cannot assign cause. CF-P02 offsets remain with Cat Fighters, garment and rig correction with Avatarium. No motion, direction or film changes belong here.
+
+**Remaining gates and rollback.** No open IDE defect for these four reproductions. Physical pad testing is separate. Restore the reviewed inverse before changing versions. Revert the related IDE adapters, UI, skill and inventory as a unit if needed. An older IDE may still prune tiers, so avoid replacement there. No producer changes or game migration are needed.
+
 ## Cat Fighters • 31 December 2026 • local consumer review
 
-IDE 0.19.0 working tree based on 42acf50, IDE dependency 1.3.1, Cat Fighters 0.1.0 schema 4 with its own installed Maverick 1.2.1. No game writes or bundle apply. These are local private fixtures. Links into Cat Fighters expect sibling checkouts. Use synthetic equivalents in portable tests.
+Original report on IDE 0.19.0 based on 42acf50, IDE dependency 1.3.1, Cat Fighters 0.1.0 schema 4 with its own installed Maverick 1.2.1. No game writes or bundle apply. These are local private fixtures. Links into Cat Fighters expect sibling checkouts. Use synthetic equivalents in portable tests.
 
 **Existing capabilities.** The [inventory](mcp-inventory.json) lists 29 tools. The scoped stdio session returned 25 and exposed checked-edit, graybox-playtest and scenario-replay through start_skill. A host with no mounted tools can still use the opted-in stdio bridge. No evidence of an IDE discovery defect. Reuse analyze_game benchmark, compare and presets, the [performance protocol](PERFORMANCE-019.md) and the [consumer comparison](../../catfighters/qa/engines/README.md). Fight commands, history, timing and test fixtures belong to the game. No additional benchmark framework, fighting skill or generic replay system is requested.
 
@@ -10,7 +25,7 @@ IDE 0.19.0 working tree based on 42acf50, IDE dependency 1.3.1, Cat Fighters 0.1
 
 **Shared reproduction.** Use a trusted disposable Cat Fighters copy, with dependencies, public/room.json, .maverick-room and the approved deliveries. Run `node tools/mcp.mjs --project "<absolute copy>" --write --execute --cast "<absolute manifest.json>"` from this IDE using a stdio client. Use one manifest per session. Read capabilities for projectId, revision and cast. Read inspect_room for roomRevision and existing actors. For import_character pass the scope, roomRevision, manifest = cast.sha256, castProject = cast.projectId, castRevision = cast.revision, member = the specified actor ID without its final -1, exact actor ID, lod = crowd, replace = true and license = Private review only. Stop at preview. Both runs used Room SHA-256 `487d8ba8acfb05526dacc316b5661bf7677e470120e9a8c72225f8e0525d31cb`.
 
-### CF-IDE-03 • High • Open • Existing numeric-leading actor ID rejected
+### CF-IDE-03 • High • Verified • Existing numeric-leading actor ID rejected
 
 Owner — IDE MCP registry. [LuNYX receipt](../../catfighters/qa/managed/ide-019-probe-1.json).
 
@@ -19,7 +34,7 @@ Owner — IDE MCP registry. [LuNYX receipt](../../catfighters/qa/managed/ide-019
 
 **Recommendation and acceptance.** Resolve replacement IDs against the reviewed Room using its existing identity rules. Keep new-ID policy, unrelated slug fields, digest checks and stale grant rejection intact. Exercise the actual MCP boundary with a digit-leading existing ID and a letter-leading control. Both should preview. Unknown replacement IDs, duplicate new IDs and stale Room revisions must fail. Preserve the actor ID through apply and undo on a copy. Pair with CF-IDE-04 before live use.
 
-### CF-IDE-04 • High • Open • Replacement preview silently drops a retained model
+### CF-IDE-04 • High • Verified • Replacement preview silently drops a retained model
 
 Owner — IDE Room review and cast adapter. [Celia receipt](../../catfighters/qa/managed/ide-019-probe-0.json) · [Room proposal](../tools/room-review.mjs) · [game inventory check](../../catfighters/tools/verify-cast.js).
 
@@ -29,7 +44,7 @@ Owner — IDE Room review and cast adapter. [Celia receipt](../../catfighters/qa
 
 **Recommendation and acceptance.** Show inventory additions and removals in the existing checked diff. Preserve retained entries by default or require separate explicit review of pruning. Actor references alone cannot prove a model is unused. Verify an eight-entry fixture with two active actors, a shared reference and an unused but retained tier. Preview and apply on a copy must agree. Undo must restore the original inventory and Room bytes. Reject stale proposals. Leave the game's default-tier policy and tier mapping in the consumer.
 
-### CF-IDE-05 • Medium • Recommendation • Browser playtest cannot exercise held pad inputs
+### CF-IDE-05 • Medium • Verified synthetic • Browser playtest cannot exercise held pad inputs
 
 Owner — IDE browser QA. [Live schema](../../catfighters/qa/managed/ide-019-probe-0.json) · [browser runner](../tools/playtest.mjs) · [consumer pad test](../../catfighters/tools/controller.js).
 
@@ -38,7 +53,7 @@ Owner — IDE browser QA. [Live schema](../../catfighters/qa/managed/ide-019-pro
 
 **Recommendation and acceptance.** First reuse [scenario inputFrame](SCENARIO-REPLAY-121.md) and Maverick captureInputFrame for deterministic state tests. For the browser-only gap, evaluate a bounded, opt-in standard-pad trace on the existing isolated playtest path. Check held-step advances once, release re-arms, disconnect pauses, and synthetic results are labelled separately. Keep old keyboard calls compatible and never inject test hooks into shipped games.
 
-### CF-IDE-06 • Medium • Recommendation • Frame inspection lacks measured mesh clearance
+### CF-IDE-06 • Medium • Verified • Frame inspection lacks measured mesh clearance
 
 Owner — IDE inspection UI and MCP. [Room inspector](../tools/editor/room-studio.js) · [pose sampler](../tools/editor/room-preview.mjs) · [consumer measurement](../../catfighters/tools/replay.js).
 

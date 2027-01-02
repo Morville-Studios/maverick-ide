@@ -1,6 +1,10 @@
 # Maverick IDE roadmap — AI-first game creation workspace
 
-[0.19.0 development is active](WORKSPACE-019.md). The source baseline is [Maverick IDE 0.18.0](RELEASE-0.18.0.md) with Maverick 1.2.1. IDE and engine versions advance independently. Reconcile the [IDE specification](SPEC-MAVERICK-IDE.md), [delivery gates](engineering/IDE-DELIVERY.md), [MCP/skills architecture](AI-MCP-SKILLS.md) and [competitive review](AI-GAME-WORKFLOW-COMPETITORS.md). Historical AC1–9 evidence retains its original scope.
+[Maverick IDE 0.19.0](RELEASE-0.19.0.md) is the source baseline with Maverick 1.3.1. [0.20.0 qualification](#0200-qualification) is next. IDE and engine versions advance independently. Reconcile the [IDE specification](SPEC-MAVERICK-IDE.md), [delivery gates](engineering/IDE-DELIVERY.md), [MCP/skills architecture](AI-MCP-SKILLS.md) and [competitive review](AI-GAME-WORKFLOW-COMPETITORS.md). Historical AC1–9 evidence retains its original scope.
+
+## Consumer follow-up
+
+Track [Cat Fighters CF-IDE-03 through 06](OPEN-ISSUES.md) and [ANIKRA TCG](ANIKRA.md) against installed public packages. Retest the ANIKRA card table and an unrelated consumer before enabling any new rendering path by default. Keep shared UI rendering, material extensions and audio scheduling on the engine handoff. IDE follow-up covers Studio authoring, diagnostics, migration and release checks.
 
 ## Maverick 1.2.1 integration
 
@@ -11,8 +15,8 @@ The [upgrade report](MAVERICK-1.2.md) covers the published 1.2.1 dependency and 
 | Release | Scope |
 | --- | --- |
 | [0.18.0](#0180-stabilization) | Locked source release · stabilization, compatibility and audit corrections |
-| [0.19.0](#0190-cross-platform-desktop-delivery) | [Three carryovers](#0190-carryover), X1–X3 · Cross-platform desktop delivery and installers with [consumer validation](#consumer-validation) |
-| [0.20.0](#0200-steam-delivery-and-steamworks) | ST1–ST3 · Steam export, Steamworks and Steam Deck |
+| [0.19.0](#0190-cross-platform-desktop-delivery) | Locked source · X1–X3 implementation, shared XR and [consumer validation](#consumer-validation) |
+| [0.20.0](#0200-qualification) | Deferred acceptance plus [ST1–ST3 · Steam export, Steamworks and Steam Deck](#0200-steam-delivery-and-steamworks) |
 | [Parked](#parked-integrations) | Project Manager Agent, Ultron, GitHub project synchronization and production Cinemo integration. No release assigned. |
 
 ### 0.18.0 stabilization
@@ -149,6 +153,16 @@ Apply [consumer validation](#consumer-validation) at the next approved milestone
 
 Desktop delivery is IDE/build-tool scope, not a requirement to embed Electron, operating-system-specific packaging dependencies, IDE or MCP in the Maverick engine. Preserve the existing opt-in headless CLI for AI workflows without IDE; do not reverse engine platform parity exclusions by implication. 
 
+
+## 0.20.0 qualification
+
+Owner decision, 31 December 2026. Carry the following gates forward with the original [acceptance matrix](WORKSPACE-019.md#milestone-status). Preserve current pins and working fallbacks. These gates remain open and do not authorize distribution or new dependencies.
+
+- [ ] X1–X3 and CF-Desktop-01 · IDE delivery. Verify native Linux x64, Debian and macOS on matching hosts. Repeat Windows with original identity, focus and disconnected operation. Exercise the [installation matrix](#0190-cross-platform-desktop-delivery) including relaunch, saved data, failed updates and reinstall. Review rights, signing, notarization, sandbox and fuses before binary distribution.
+- [ ] IDE-019-06 · IDE packaging. Retest the [four moderate optional Electron audit findings](audits/SDLC.md) against supported upstream fixes, then repeat inventory, tamper and launch checks.
+- [ ] [Performance and M11.6](#0190-carryover) · IDE and device reviewers. Qualify hardware ratings and repeat the physical PICO 4 checklist on deployed 1.3.1, including checkpoint three. Keep simulated results separate.
+- [ ] CIN-MOTION-01 · Request the [matched actor and clip evidence](MOTION-019.md) from Avatarium and saved/reopened playback from Cinemo. Verify installed-engine playback, contact and artistic acceptance separately. Keep CF-IDE-02 import verification closed.
+- [ ] [Cat Fighters](OPEN-ISSUES.md) · Physical controller validation remains with the game team. Preserve verified CF-IDE-03 through 06. [ANIKRA](ANIKRA.md) · Retest the full game and independent control against published renderer capabilities before migration. Track shared surfaces and SC-MAV-PRISM-01 with Maverick.
 
 ## 0.20.0 Steam delivery and Steamworks
 

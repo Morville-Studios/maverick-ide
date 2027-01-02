@@ -1,4 +1,5 @@
 import {shareSimulation} from './room-sharing.js'
+import {inspectMesh} from './mesh-clearance.mjs'
 import {budgetInspector,facialInspector,poseSampler} from './room-preview.mjs'
 import * as cinematic from '@morvillestudios/maverick/cinematic'
 import * as render from '@morvillestudios/maverick/render3d'
@@ -50,6 +51,11 @@ $('inspect-frame').onclick=()=>action(()=>{
   const frame=simulation.frame()
   try{
     const inspected=inspectFrame(view,()=>display.draw(frame,room.shading,room.particles,simulation.tick/60))
+    // Read the displayed simulation pose before evaluatePose samples intermediate frames.
+    const target=frame.actors?.find(actor=>actor.id===selected)
+    const mesh=$('clearance-mesh').value
+    const clearance=mesh===''?undefined:inspectMesh(view,target,Number(mesh),loaded.get(target?.asset),
+      simulation.tick,$('clearance-floor').valueAsNumber)
     const actors=[]
     for(const actor of frame.actors??[]){
       const sample=poseSampler(view,frame,actor,Reflect.get(cinematic,'rendererVersion3D'))
@@ -58,7 +64,7 @@ $('inspect-frame').onclick=()=>action(()=>{
       actors.push({id:actor.id,position:actor.position,writers:diagnostics.writers.length,overlaps:diagnostics.overlaps})
     }
     $('frame-details').textContent=JSON.stringify({
-      tick:simulation.tick,actors,obstacles:engine.roomColliders(room),bounds:room.bounds,
+      tick:simulation.tick,actors,clearance,obstacles:engine.roomColliders(room),bounds:room.bounds,
       draws:inspected.draws.slice(0,20).map(({pass,object,material,shader})=>({pass,object,material,shader}))
     },null,2)
   }finally{draw()}
@@ -499,6 +505,14 @@ function inspect(){
   const node=room.nodes.find(n=>n.id===selected),actor=room.actors.find(a=>a.id===selected)
   const materials=actor && loaded.get(actor.asset)?.materials
   faces.select(actor,actor&&loaded.get(actor.asset))
+  const meshes=actor&&loaded.get(actor.asset)?.meshes
+  const picker=$('clearance-mesh')
+  const previous=picker.dataset.asset===actor?.asset?picker.value:''
+  picker.replaceChildren(new Option(!actor?'Select an actor':meshes?.length?'Off':'Mesh data unavailable',''),
+    ...(meshes??[]).map(({name},i)=>new Option(i+' · '+name,String(i))))
+  picker.disabled=!meshes?.length
+  picker.dataset.asset=actor?.asset??''
+  picker.value=previous
   $('replace-label').hidden=!actor
   $('portrait-panel').hidden=!(portraits.available && materials?.length)
   $('portrait-material').replaceChildren(...(materials||[]).map(name=>new Option(name,name)))
@@ -596,7 +610,7 @@ function inspect(){
     }
     button(panel,'Remove',()=>edit(r=>{
       r[list]=r[list].filter(n=>n.id!==selected)
-      r.assets=r.assets.filter(asset=>r.actors.some(a=>a.asset===asset.id))
+      // Retained models may be used by external tier maps.
     }))
   }
   lock()
@@ -656,7 +670,7 @@ async function importModels(files,replaceId){
   const next=structuredClone(room),added=[]
   const target=replaceId&&next.actors.find(a=>a.id===replaceId)
   if(replaceId&&(!target||entries.length!==1))throw Error('Select one model for an existing actor.')
-  if(target&&!confirm('Replace '+target.id+' with '+entries[0].file+'? Confirm import rights. Existing portrait maps will not transfer.'))return
+  if(target&&!confirm('Replace '+target.id+' with '+entries[0].file+'? Confirm import rights. Existing model tiers stay in the export inventory. Existing portrait maps will not transfer.'))return
   try{
     for(const entry of entries){
       const file=files.find(f=>f.name===entry.file)
@@ -677,7 +691,6 @@ async function importModels(files,replaceId){
           if(target[key]&&!loaded.get(asset).clips.some(c=>c.name===target[key]))throw Error('Missing replacement clip '+target[key])
         }
         target.asset=asset
-        next.assets=next.assets.filter(a=>next.actors.some(actor=>actor.asset===a.id))
         continue
       }
       const id=unique(entry.id+'-',next)

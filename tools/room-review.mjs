@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {createHash,randomUUID} from 'node:crypto'
 import {roomRequest} from './editor/room-files.cjs'
+import {clearance} from './editor/mesh-clearance.mjs'
 
 const file='public/room.json'
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex')
@@ -19,6 +20,9 @@ export function roomReview(root,beforeWrite){
     return fs.readFileSync(target)
   }
   function retain({projectId,revision},before,after,change,cast){
+    const ids=bytes=>new Set(JSON.parse(bytes).assets.map(asset=>asset.id))
+    const old=ids(before),next=ids(after)
+    change.inventory={added:[...next].filter(id=>!old.has(id)),removed:[...old].filter(id=>!next.has(id))}
     const token='room-'+randomUUID()
     const preview={projectId,revision,file,token,change,expectedFiles:{[file]:hash(before)},sha256:hash(after)}
     if(retained.size>=8)retained.delete(retained.keys().next().value)
@@ -31,7 +35,15 @@ export function roomReview(root,beforeWrite){
       const {revision}=await roomRequest(root,{kind:'check'})
       if(revision!==hash(bytes))throw Error('Room changed during inspection.')
       const {nodes,actors,assets}=JSON.parse(bytes)
-      return {revision:input.revision,roomRevision:revision,nodes,actors,assets}
+      const result={revision:input.revision,roomRevision:revision,nodes,actors,assets}
+      const sample=input.sample
+      if(sample){
+        if(sample.roomRevision!==revision)throw Error('Review the current Room first.')
+        if(!actors.some(a=>a.id===sample.actor)||!assets.some(a=>a.sha256===sample.tier))
+          throw Error('Use a saved Room actor and a retained tier digest.')
+        result.clearance=clearance(sample,'consumer')
+      }
+      return result
     },
     async proposeCast(input,grant){
       const bytes=read()

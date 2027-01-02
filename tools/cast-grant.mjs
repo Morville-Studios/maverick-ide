@@ -64,7 +64,7 @@ export function castGrant(root,file){
     if(previous)room.actors[room.actors.indexOf(previous)]=actor
     else room.actors.push(actor)
     if(!room.assets.some(a=>a.id===asset))room.assets.push({id:asset,bytes:entry.bytes,sha256:entry.sha256})
-    if(previous&&!room.actors.some(a=>a.asset===previous.asset))room.assets=room.assets.filter(a=>a.id!==previous.asset)
+    // A game can reference retained tiers outside the active actor list.
     engine.validateRoom(room)
     const change={id:actor.id,from:previous??null,to:actor,manifest:sha256,license:input.license,
       castProject:build.projectId,castRevision:build.revision,member:entry.id,lod:entry.lod,rig:entry.rigProfile,

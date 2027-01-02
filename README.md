@@ -2,9 +2,11 @@
 
 Use the Studios to inspect, edit, play, debug and export trusted Maverick games. This private application depends on the [Maverick engine](https://github.com/Morville-Studios/maverick). The engine and your games can build without this checkout.
 
-## Maverick IDE 0.19.0 development · Maverick 1.3.1
+## Maverick IDE 0.19.0 source release · Maverick 1.3.1
 
-See [current milestone and validation](docs/WORKSPACE-019.md) and [native desktop setup](tools/desktop-electron/README.md). The 0.18.0 source lock is unchanged.
+See [Room replacement, mesh inspection and synthetic controller testing](docs/AI-MCP-SKILLS.md#room-and-controller-checks) and [ANIKRA rendering paths and migration](docs/ANIKRA.md).
+
+See [installation and rollback](docs/RELEASE-0.19.0.md), [verification evidence](docs/WORKSPACE-019.md) and [native desktop setup](tools/desktop-electron/README.md). Native distribution qualification continues in [0.20.0](docs/ROADMAP.md#0200-qualification).
 
 Use [Game benchmarks and performance audit](docs/GAME-ANALYSIS.md) in the Projects hub or the execute-scoped MCP tool `maverick_ide.analyze_game`. Use [Scenario replay](docs/SCENARIO-REPLAY-121.md) for debugging and [Room Studio](docs/ROOM-1.2.md) to inspect checkpoints, shared characters, facial tracks and preview budgets. Existing games use their installed package.
 

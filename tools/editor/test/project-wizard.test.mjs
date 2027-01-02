@@ -150,7 +150,20 @@ function assertCliParity(rendered) {
         assert.equal(createHash('sha256').update(feedback).digest('hex'),
           'da3040b839411831efc051ea6243bd1f001083d1e3dc9c3223086c03c2c51045');
         assert.match(checks,/evaluateOnly: true/);
-        content = content.slice(0,split).replace(feedback,'');
+        // The historical CLI predates the single-context guidance. Pin the
+        // addition independently and keep the original scaffold hashes intact.
+        const gpu = ' Use the documented GPU renderer for 2D and 3D; no legacy live Canvas 2D, separate presenters or per-frame cross-context copies. Migrate on explicit engine version upgrades rather than add compatibility shims.';
+        assert.ok(content.includes('Keep a single game loop and canvas.' + gpu));
+        // Check the shared owner instructions against their canonical text.
+        // Only remove those exact paragraphs from the historical comparison.
+        const rules = fs.readFileSync(new URL('../../../AGENTS.md', import.meta.url), 'utf8').replaceAll('\r','');
+        const owner = ['Repository-first goals', 'Exclusive project ownership (owner directive)'].map(title => {
+          const paragraph = rules.split('\n\n').find(part => part.startsWith('**' + title + ':** '));
+          assert.ok(paragraph, title);
+          return paragraph + '\n\n';
+        }).join('');
+        assert.ok(content.startsWith('# Maverick project instructions\n\n' + owner));
+        content = content.slice(0,split).replace(owner,'').replace(feedback,'').replace(gpu,'');
       }
       content = content.slice(0,split);
     } else if (file.path === 'vite.config.cjs') {

@@ -1,5 +1,13 @@
 # Maverick IDE — AI authoring MCP and skills
 
+## Room and controller checks
+
+Use the [consumer receipts](OPEN-ISSUES.md) for local reproduction. These additions preserve existing calls and use the same grants.
+
+- With a trusted cast grant, call `inspect_room` and copy the saved actor ID exactly for `import_character` with `replace:true`. New IDs must start with a lowercase letter. Review `change.inventory.added` and `removed` (asset IDs), the model digest, actor before and after and the Room hash. Replacement retains unselected tiers. Check the game's tier policy separately. Approve each `apply_bundle` explicitly. Its inverse restores the prior bytes and inventory and provides a new inverse for redo. Never reuse a stale review.
+- In Room Studio select an actor and a mesh, enter world floor Y in metres, then inspect the paused frame. This reads the base simulation on demand. To report a game's own pose instead, add `sample` to the scoped `inspect_room` request. Supply the saved `roomRevision`, `actor`, retained tier SHA-256 as `tier`, a mesh label, integer `tick`, `space:"world-y-up-metres"`, `floor` and `minY`. Negative `clearance.mm` means below the plane. The IDE checks identities and computes the difference. The consumer attests the mesh, mapping, pose and minimum. Neither measurement establishes anatomical correctness.
+- With playtest, output, write and execute grants use `keys:[]` and e.g. `"pad":[{"frames":8,"buttons":[10]},{"frames":2,"buttons":[]},{"frames":1,"buttons":[10]},{"frames":2,"buttons":[],"connected":false}]`. Buttons 10 and 11 are standard stick clicks. Optional axes are four values from −1 to 1. Read `diagnostics.pad` and inspect game behavior. This is synthetic polling in a disposable browser. Physical controller acceptance and fixed-tick replay are separate.
+
 The [analysis workflow](GAME-ANALYSIS.md) adds `maverick_ide.analyze_game` for trusted, execute-enabled project sessions. See [scenario replay](SCENARIO-REPLAY-121.md) for step outcomes, cancellation and diagnostics. The generated [inventory](mcp-inventory.json) is authoritative for the current tool list.
 
 Owner decision, 25 December 2026. Add to the next agreed milestone. The IDE owns its own opt-in MCP bridge, never the engine package. Start with existing checked project service and headless managed-project tools, not a second editor/runtime. Audit current code and existing authoring skills before creating anything new.

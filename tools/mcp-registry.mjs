@@ -1,7 +1,7 @@
 import {commands} from './room-control.mjs'
 import {roomReview} from './room-review.mjs'
 import {skillSession} from './skill-session.mjs'
-import {playtestBuild} from './playtest.mjs'
+import {playtestBuild,validatePad} from './playtest.mjs'
 import {randomUUID,createHash} from 'node:crypto'
 import {scenarioRevision} from './scenarios.mjs'
 import {createGame,previewGame,wizardReceipt,inspect} from './workspace.mjs'
@@ -196,10 +196,13 @@ export function registry({root,create=false,write=false,execute=false,playtest=f
   if(cinematic)add('import_cinematic','Preview one approved cinematic delivery at a new local resource ID and game trigger. Review before apply_bundle.',
     object({...scope,manifest:digest,artifactId:text,sourceRevision:text,id:slug,trigger:slug}),
     'read',input=>cinematic.preview(input))
-  if(cast)add('import_character','Preview one approved local manual or device pack tier for a new or existing Room actor. Apply the reviewed proposal with apply_bundle.',
+  if(cast)add('import_character','Preview one approved tier. Use a lowercase letter-led slug for a new actor or an exact saved ID for replacement. Review change.inventory before apply_bundle.',
     object({...scope,roomRevision:digest,manifest:digest,castProject:text,castRevision:text,member:text,
-      lod:{enum:['gameplay','crowd','rts','cinematic']},actor:slug,replace:toggle,license:{type:'string',minLength:1,maxLength:500}}),
-    'execute',input=>rooms.proposeCast(input,cast))
+      lod:{enum:['gameplay','crowd','rts','cinematic']},actor:text,replace:toggle,license:{type:'string',minLength:1,maxLength:500}}),
+    'execute',input=>{
+      if(!input.replace&&!new RegExp(slug.pattern).test(input.actor))throw Error('Use a letter-led slug for a new actor.')
+      return rooms.proposeCast(input,cast)
+    })
   if(control)add('control_room','Operate the explicitly shared saved Room tab. Play pauses automatically after ten seconds.',
     object({...scope,roomRevision:digest,command:{enum:commands},approved:flag}),'write execute',
     async({command,roomRevision},_,signal)=>{
@@ -207,8 +210,11 @@ export function registry({root,create=false,write=false,execute=false,playtest=f
       await checkGrant()
       return result
     })
-  add('inspect_room','Check the saved 3D Room and read actor, node and asset identities.',
-    object(scope),'execute',input=>rooms.inspect(input))
+  add('inspect_room','Check saved Room identities. Optionally report signed clearance in mm from a consumer-supplied world mesh minimum. The consumer owns the pose and tier mapping.',
+    object({...scope,sample:object({roomRevision:digest,actor:text,tier:digest,mesh:text,
+      tick:{type:'integer',minimum:0,maximum:2147483647},space:{const:'world-y-up-metres',type:'string'},
+      floor:{type:'number',minimum:-100000,maximum:100000},minY:{type:'number',minimum:-100000,maximum:100000}})},
+    Object.keys(scope)),'execute',input=>rooms.inspect(input))
   add('propose_room','Preview moving one actor or node in metres. Review the Room hash before apply_bundle.',
     object({...scope,roomRevision:digest,id:text,position:{type:'array',items:{type:'number',minimum:-100000,maximum:100000},minItems:3,maxItems:3}}),
     'execute',input=>rooms.propose(input))
@@ -253,17 +259,24 @@ export function registry({root,create=false,write=false,execute=false,playtest=f
         run.engine!==projectEngine(root).manifest.version)throw Error('Stale or unknown scenario report.')
       return run
     })
-  if(output&&playtest)add('playtest','Play a checked production build in fresh Chromium. Capture one local viewport PNG and return diagnostic counts.',
-    object({...scope,approved:flag,keys:{type:'array',maxItems:12,items:{enum:['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','Enter','Space']}}}),
+  if(output&&playtest)add('playtest','Play a checked production build in fresh Chromium. Supply keys or keys=[] and a synthetic standard pad trace (up to 360 display frames). Capture one local PNG and diagnostics.',
+    object({...scope,approved:flag,keys:{type:'array',maxItems:12,items:{enum:['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','Enter','Space']}},
+      pad:{type:'array',minItems:1,maxItems:64,items:object({
+        frames:{type:'integer',minimum:1,maximum:60},
+        buttons:{type:'array',maxItems:17,uniqueItems:true,items:{type:'integer',minimum:0,maximum:16}},
+        axes:{type:'array',minItems:4,maxItems:4,items:{type:'number',minimum:-1,maximum:1}},
+        connected:{type:'boolean'}
+      },['frames','buttons'])}},[...Object.keys(scope),'approved','keys']),
     'write execute',async(input,_,cancel)=>{
       if(playing)throw Error('Playback already in progress.')
+      validatePad(input.keys,input.pad)
       playing=true
       try{
         const snapshot=new Map()
         const {sha256:buildId}=checkedWebBuild(root,projectTools(),input.revision,snapshot)
         await checkGrant()
         const signal=AbortSignal.any([lifetime.signal,AbortSignal.timeout(60000),...(cancel?[cancel]:[])])
-        const {image,diagnostics}=await playtestBuild(snapshot,input.keys,signal)
+        const {image,diagnostics}=await playtestBuild(snapshot,input.keys,signal,input.pad)
         await scoped(input)
         await checkGrant()
         signal.throwIfAborted()

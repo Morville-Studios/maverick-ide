@@ -313,7 +313,7 @@ try{
     await click('save')
     await until("document.getElementById('status').textContent.startsWith('Saved')")
     const changed=JSON.parse(fs.readFileSync(path.join(root,'public/room.json')))
-    assert.equal(changed.assets.length,1)
+    assert.deepEqual(changed.assets.map(a=>a.sha256).sort(),entries.map(e=>e.sha256).sort())
     assert.equal(changed.actors[1].asset,'glb-'+entries[0].sha256)
     assert.equal(changed.actors[1].control,'patrol')
     assert.ok(changed.actors[1].id.startsWith('amber-'))
@@ -404,8 +404,20 @@ try{
   await until("document.getElementById('status')?.textContent==='Room reopened'")
   if(synthetic)assert.match(await evaluate("document.getElementById('portrait-json').value"),/tint/)
   assert.equal(await evaluate(count),baseline+3)
+  if(synthetic)await evaluate(`(()=>{
+    document.querySelector('#tree button:last-child').click()
+    document.getElementById('clearance-mesh').value='0'
+    document.getElementById('clearance-floor').value='0.015'
+  })()`)
   await click('inspect-frame')
   await until("document.querySelector('#frame-details').textContent.includes('overlaps')")
+  if(synthetic){
+    const sample=await evaluate("JSON.parse(document.querySelector('#frame-details').textContent).clearance")
+    assert.equal(sample?.status,'measured',JSON.stringify(sample))
+    assert.equal(sample.source,'room')
+    assert.equal(sample.floor,0.015)
+    assert.equal(sample.mm,(sample.minY-sample.floor)*1000)
+  }
   const tick="Number(document.getElementById('metrics').textContent.split(' ')[1])"
   await evaluate("document.getElementById('breakpoint').value='3'")
   await click('play')

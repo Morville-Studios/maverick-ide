@@ -8,6 +8,7 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
+    "qa:cat-clearance": "node tools/qa/cat-clearance.mjs",
     "qa:relaunch": "node tools/qa/desktop-relaunch.mjs",
     "qa:desktop": "node tools/qa/consumer-desktop.mjs",
     "qa:motion": "node tools/qa/motion-019.mjs",

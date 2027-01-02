@@ -130,6 +130,9 @@ fieldset{min-width:0;margin:10px 0;padding:8px;border:1px solid #52717e}fieldset
 <button id="compare">Compare backends</button>
 <button id="inspect-frame" title="Inspect the paused simulation before preview-only material, face and tier overrides. The final display restores those overrides.">Inspect paused frame</button>
 <button id="prepare-frame" title="Pause and warm the current WebGL2 base frame. Preparation may briefly block the driver.">Prepare characters</button>
+<label>Selected actor mesh <select id="clearance-mesh"></select></label>
+<label>Floor Y (metres) <input type="number" id="clearance-floor" value="0" step="0.001"></label>
+<small>Inspect the paused frame to measure the lowest vertex. Negative millimetres are below the floor. Excludes preview overrides and game-specific poses.</small>
 <pre id="frame-details" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
 <p id="batch-notes"></p><pre id="report" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
 </details>

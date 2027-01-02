@@ -1,6 +1,10 @@
-# Maverick IDE 0.19.0 development
+# Maverick IDE 0.19.0 source lock
 
-30 December 2026 · Working tree over `42acf50`. [0.18.0](RELEASE-0.18.0.md) remains the prior source lock. No tag, publication or store submission. The successful hosted run belongs to 0.18.0. This candidate needs a fresh hosted run after the owner pushes.
+31 December 2026 · Owner approved a [source-only release](RELEASE-0.19.0.md) of the working tree based on `2d3ae82`, including the [consumer fixes](OPEN-ISSUES.md). The earlier measurements below retain their original revisions. All remaining acceptance in the table belongs to [0.20.0](ROADMAP.md#0200-qualification). [0.18.0](RELEASE-0.18.0.md) is the rollback source.
+
+## Lock checklist
+
+The adjacent verification.json records completion for the exact ZIP. Require matching source inventory and SHA-256, private 0.19.0 manifests, a clean locked install, all portable and local graphics commands, independent starter playback, the [SDLC audit](audits/SDLC.md) and test resource cleanup. No automatic game migration. Owner retains commit, push, hosted CI review and publication. An earlier hosted result cannot attest this working tree.
 
 ## Milestone status
 
